@@ -237,7 +237,8 @@ export function createAmapMap(config = {}) {
     map = new AMap.Map(container, {
       zoom: DEFAULT_ZOOM,
       center: [(BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2, (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2],
-      mapStyle: 'amap://styles/dark',
+      // 底图用高德标准浅色（作者确认，与官网默认观感一致），不自定义深色 mapStyle
+      mapStyle: 'amap://styles/normal',
       viewMode: '2D',
       zooms: [ZOOM_MIN, ZOOM_MAX],
     });

@@ -80,6 +80,9 @@ function findChrome() {
   return found;
 }
 
+// 证据落盘脱敏：console/堆栈里的 URL 带 key/jscode 查询参，值不得进 evidence
+const redactSecrets = text => String(text).replace(/([?&](key|jscode)=)[^&"'\s\]]+/g, '$1<redacted>');
+
 async function launchChrome(chromePath) {
   const port = await freePort();
   const profile = await mkdtemp(join(tmpdir(), 'verify-amap-profile-'));
@@ -95,6 +98,8 @@ async function launchChrome(chromePath) {
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
+    // 系统代理可能掐断 jsapi/restapi.amap.com 初始化连接（ERR_CONNECTION_CLOSED→SDK null 拒绝），直连与 Node fetch 同路径
+    '--no-proxy-server',
     '--hide-scrollbars',
     '--window-size=1280,900',
     'about:blank',
@@ -307,10 +312,12 @@ async function reachZoom(page, target) {
 async function checkAlignment(page) {
   await page.eval('document.getElementById("zoom-fit").click()');
   await new Promise(r => setTimeout(r, 1500));
+  await page.screenshot('fit-1280.png');
   const rows = [];
   for (const tier of [13, 15, 17]) {
     await reachZoom(page, tier);
     await new Promise(r => setTimeout(r, 1200));
+    if (tier === 17) await page.screenshot('zoom-17-1280.png');
     rows.push(await measureAlignment(page, tier));
   }
   const worst = rows.map(row => row.worst?.d ?? 99);
@@ -579,8 +586,8 @@ async function main() {
 
     const failed = results.checks.filter(check => !check.pass);
     results.summary = { total: results.checks.length, failed: failed.map(check => check.id), coldOpenMs };
-    await writeFile(join(evidenceDir, 'report.json'), JSON.stringify(results, null, 2));
-    await writeFile(join(evidenceDir, 'console.txt'), results.console.pageReds.concat(results.console.telemetryReds, results.console.thirdPartyReds).map(entry => `[${entry.source || 'page'}] ${entry.text}`).join('\n') + '\n');
+    await writeFile(join(evidenceDir, 'report.json'), redactSecrets(JSON.stringify(results, null, 2)));
+    await writeFile(join(evidenceDir, 'console.txt'), redactSecrets(results.console.pageReds.concat(results.console.telemetryReds, results.console.thirdPartyReds).map(entry => `[${entry.source || 'page'}] ${entry.text}`).join('\n') + '\n'));
     console.log(`\n${results.checks.length - failed.length}/${results.checks.length} checks passed`);
     if (failed.length || reds.pageReds.length) process.exitCode = 1;
   } finally {

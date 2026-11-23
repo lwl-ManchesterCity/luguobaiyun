@@ -1,2 +1,2 @@
 [page] FlyDataAuthTask error: INVALID_USER_KEY
-[https://webapi.amap.com/maps?v=2.0&key=6e154f825ec55a96c5f9d3a4488a1f04] Uncaught Error: Unimplemented type: 3
+[https://webapi.amap.com/maps?v=2.0&key=<redacted>] Uncaught Error: Unimplemented type: 3
