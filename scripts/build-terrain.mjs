@@ -1,4 +1,5 @@
-// 烘焙白云山地形阴影图：NASA SRTM 1 弧秒（N23E113）→ web/assets/terrain-baiyun.png
+// 烘焙白云山深色地形图：NASA SRTM 1 弧秒（N23E113）→ web/assets/terrain-baiyun.png
+// 深绿高程配色 + 强阴影 + 远山雾化，配合高德 dark 底图做鸟瞰观感
 // 输出按 Web Mercator 对齐高德底图同一 BAIYUN_BOUNDS；DEM 按 GCJ-02 坐标取样，
 // 与高德瓦片的整体偏移一致，无需再做坐标转换。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/skadi/N23/N23E113.hgt.gz';
 const OUT = join(root, 'web/assets/terrain-baiyun.png');
 const TILE = { lat: 23, lng: 113, size: 3601 };
-const OUT_WIDTH = 1200;
+const OUT_WIDTH = 1600;
 
 const mercatorY = lat => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const inverseMercator = y => (Math.atan(Math.sinh(y)) * 180) / Math.PI;
@@ -51,12 +52,12 @@ function sampleDem(dem, lng, lat) {
 }
 
 const PALETTE = [
-  [0, 226, 224, 208],
-  [60, 196, 206, 168],
-  [140, 158, 180, 116],
-  [220, 124, 152, 86],
-  [300, 98, 130, 72],
-  [380, 88, 112, 68],
+  [0, 26, 40, 31],
+  [45, 34, 52, 38],
+  [100, 46, 68, 48],
+  [180, 62, 88, 60],
+  [260, 82, 110, 76],
+  [380, 104, 130, 92],
 ];
 
 function paletteColor(h) {
@@ -162,11 +163,13 @@ async function main() {
     for (let x = 0; x < cols; x++) {
       const h = elevations[y * cols + x];
       const shade = Math.min(1, Math.max(0, hillshadeAt((xx, yy) => elevations[yy * cols + xx], x, y, cols, rows, cellMeters)));
-      const k = 0.52 + 0.78 * shade;
+      const k = 0.38 + 1.02 * shade;
       const color = paletteColor(h);
+      const fog = Math.max(0, Math.min(1, (0.34 - y / rows) / 0.34)) ** 1.5 * 0.5;
+      for (let c = 0; c < 3; c++) color[c] = color[c] * (1 - fog) + [168, 190, 182][c] * fog;
       const edge = Math.min(x, y, cols - 1 - x, rows - 1 - y);
       const feather = Math.min(1, edge / 10);
-      const alpha = (30 + 195 * Math.min(1, Math.max(0, (h - 10) / 100))) * feather;
+      const alpha = (238 + 17 * Math.min(1, Math.max(0, (h - 10) / 100))) * feather;
       const i = (y * cols + x) * 4;
       native[i] = Math.min(255, color[0] * k);
       native[i + 1] = Math.min(255, color[1] * k);

@@ -10,9 +10,15 @@ const LOAD_TIMEOUT_MS = 12000;
 const RENDER_TIMEOUT_MS = 15000;
 const TILE_ERROR_LIMIT = 4;
 const CLICK_DEDUPE_MS = 120;
-// NASA SRTM 30m 烘焙地形，脚本 scripts/build-terrain.mjs；与 BAIYUN_BOUNDS 同 bounds。
+// NASA SRTM 30m 烘焙地形（深绿），脚本 scripts/build-terrain.mjs；与 BAIYUN_BOUNDS 同 bounds。
 const TERRAIN_URL = '/assets/terrain-baiyun.png';
-const BIRDSEYE_PITCH = 55;
+const MAP_STYLE = 'amap://styles/dark';
+const BIRDSEYE_PITCH = 60;
+// 主脊示意线（装饰，非真实轨迹）：云台花园—摩星岭—北缘
+const RIDGE_PATH = [
+  [113.3052, 23.1505], [113.3041, 23.1575], [113.3028, 23.1645],
+  [113.3017, 23.1712], [113.3008, 23.1790], [113.3010, 23.1855], [113.3028, 23.1920],
+];
 
 // 坐标一律 GCJ-02 原样透传：高德底图、POI 搜索、落钉落库同一坐标系，不做任何转换。
 export function buildAmapScriptUrl(key, version = AMAP_VERSION) {
@@ -268,6 +274,23 @@ export function createAmapMap(config = {}) {
     return terrainLayer;
   }
 
+  function addRidge() {
+    const stroke = { lineJoin: 'round', lineCap: 'round' };
+    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: 'rgba(140,215,250,0.16)', strokeWeight: 34, strokeOpacity: 0.9, zIndex: 30, ...stroke }));
+    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: 'rgba(190,235,255,0.62)', strokeWeight: 12, strokeOpacity: 0.95, zIndex: 31, ...stroke }));
+    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: '#eaf9ff', strokeWeight: 2.8, strokeOpacity: 1, zIndex: 32, ...stroke }));
+  }
+
+  // 雾与暗角只压在底图上：插入 .amap-layers（z-index 60），低于高德 marker 容器（120），卡片与标签不受影响。
+  function ensureAtmosphere() {
+    if (!container) return;
+    const host = container.querySelector('.amap-layers') || container;
+    if (host.querySelector('.map-atmos')) return;
+    const el = document.createElement('div');
+    el.className = 'map-atmos';
+    host.appendChild(el);
+  }
+
   function applyBirdseye(on) {
     if (birdseye === !!on || !map) { birdseye = !!on; return; }
     birdseye = !!on;
@@ -348,8 +371,8 @@ export function createAmapMap(config = {}) {
       center: view
         ? [view.lng, view.lat]
         : [(BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2, (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2],
-      // 底图用高德标准浅色（作者确认，与官网默认观感一致），不自定义深色 mapStyle
-      mapStyle: 'amap://styles/normal',
+      // 深色底图配合 SRTM 深绿地形（图二方向，2026-11-23 作者确认转向）
+      mapStyle: MAP_STYLE,
       viewMode,
       pitch: viewMode === '3D' ? BIRDSEYE_PITCH : 0,
       zooms: [ZOOM_MIN, ZOOM_MAX],
@@ -360,7 +383,10 @@ export function createAmapMap(config = {}) {
     map.on('mapmove', queueLayout);
     map.on('click', handleClick);
     renderMarkers();
-    if (birdseye) map.add(ensureTerrainLayer());
+    map.add(ensureTerrainLayer());
+    addRidge();
+    ensureAtmosphere();
+    container.classList.toggle('is-birdseye', birdseye);
   }
 
   async function mount() {
@@ -450,6 +476,7 @@ export function createAmapMap(config = {}) {
       map = null;
       terrainLayer = null;
       birdseye = false;
+      container?.classList.remove('is-birdseye');
       if (window.__mapProbe) delete window.__mapProbe;
     },
   };
