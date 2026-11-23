@@ -59,4 +59,9 @@ export const api = {
     method: 'POST',
     headers: { 'x-admin-token': token },
   }),
+  adminPoiCoordinate: (anchorId, lng, lat, token) => requestJson('/admin/poi-coordinate', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-admin-token': token },
+    body: JSON.stringify({ anchorId, lng, lat }),
+  }),
 };

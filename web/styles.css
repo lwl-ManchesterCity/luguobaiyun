@@ -311,6 +311,18 @@ input[type="radio"]:focus-visible {
   text-align: center;
 }
 
+.admin-body { padding: var(--gap); overflow-y: auto; flex: 1; }
+.admin-section-title { margin: 0 0 4px; font-size: 15px; }
+.poi-pick-list { list-style: none; margin: calc(var(--gap) / 2) 0 0; padding: 0; }
+.poi-pick-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 0; border-bottom: 1px solid var(--site-border);
+}
+.poi-pick-item p { margin: 0; }
+.poi-pick-name { color: var(--site-accent); font-size: 14px; }
+.poi-pick-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.btn-small { padding: 4px 10px; font-size: 13px; }
+
 @media (min-width: 1280px) {
   .feed-panel { display: flex; }
   #feed-toggle, #feed-close { display: none; }

@@ -108,6 +108,21 @@
   <button id="sheet-submit" class="btn btn-accent btn-block" type="button" disabled>留在山上</button>
 </section>
 
+<div id="admin-backdrop" class="backdrop" hidden></div>
+<section id="admin-panel" class="drawer" aria-label="管理面板" hidden>
+  <div class="panel-head">
+    <h2>管理面板</h2>
+    <button id="admin-close" class="btn btn-icon" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="admin-body">
+    <h3 class="admin-section-title">POI 坐标补写</h3>
+    <p class="muted small">为 pending 景点补真实坐标：点「去点选」后在地图上落钉，再点「保存」写回（author-pick）。</p>
+    <ul id="poi-pick-list" class="poi-pick-list"></ul>
+    <p id="poi-pick-empty" class="empty" hidden>没有待补坐标的景点。</p>
+    <button id="admin-reset" class="btn btn-ghost btn-block" type="button">一键重置（清游客卡与新自由钉）</button>
+  </div>
+</section>
+
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script type="module" src="/js/main.js"></script>

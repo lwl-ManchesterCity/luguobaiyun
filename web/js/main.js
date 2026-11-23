@@ -17,6 +17,8 @@ const state = {
   adminToken: sessionStorage.getItem('luguo-admin') ?? null,
   submitting: false,
   stubAnchorIds: new Set(),
+  coordPick: null,
+  coordPicks: new Map(),
 };
 
 function toast(message) {
@@ -163,6 +165,74 @@ function closeThread() {
   $('drawer-backdrop').hidden = true;
 }
 
+function openAdminPanel() {
+  renderPoiPickList();
+  $('admin-panel').hidden = false;
+  $('admin-backdrop').hidden = false;
+}
+
+function closeAdminPanel() {
+  $('admin-panel').hidden = true;
+  $('admin-backdrop').hidden = true;
+}
+
+function renderPoiPickList() {
+  const pending = state.anchors.filter(a => a.kind === 'poi' && state.stubAnchorIds.has(a.id));
+  const list = $('poi-pick-list');
+  list.innerHTML = '';
+  $('poi-pick-empty').hidden = pending.length > 0;
+  for (const anchor of pending) {
+    const item = document.createElement('li');
+    item.className = 'poi-pick-item';
+    const info = document.createElement('div');
+    const name = document.createElement('p');
+    name.className = 'poi-pick-name';
+    name.textContent = anchor.name;
+    const note = document.createElement('p');
+    note.className = 'muted small';
+    const picked = state.coordPicks.get(anchor.id);
+    note.textContent = picked
+      ? `已点选：${picked.lng.toFixed(6)}, ${picked.lat.toFixed(6)}`
+      : '示意坐标，待补真实坐标';
+    info.append(name, note);
+    const actions = document.createElement('div');
+    actions.className = 'poi-pick-actions';
+    const pickBtn = document.createElement('button');
+    pickBtn.className = 'btn btn-ghost btn-small';
+    pickBtn.type = 'button';
+    pickBtn.textContent = '去点选';
+    pickBtn.addEventListener('click', () => {
+      closeAdminPanel();
+      state.coordPick = anchor.id;
+      startPick();
+    });
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn btn-accent btn-small';
+    saveBtn.type = 'button';
+    saveBtn.textContent = '保存';
+    saveBtn.disabled = !picked;
+    saveBtn.addEventListener('click', () => saveCoordPick(anchor.id));
+    actions.append(pickBtn, saveBtn);
+    item.append(info, actions);
+    list.appendChild(item);
+  }
+}
+
+async function saveCoordPick(anchorId) {
+  const picked = state.coordPicks.get(anchorId);
+  if (!picked || !state.adminToken) return;
+  try {
+    const result = await api.adminPoiCoordinate(anchorId, picked.lng, picked.lat, state.adminToken);
+    state.coordPicks.delete(anchorId);
+    toast(`已补写：${anchorById(anchorId)?.name ?? anchorId}（${result.lng.toFixed(6)}, ${result.lat.toFixed(6)}）`);
+    await loadStubAnchorIds();
+    await refreshAnchors();
+    renderPoiPickList();
+  } catch (error) {
+    handleAdminError(error.code);
+  }
+}
+
 function startPick() {
   closeThread();
   state.picking = true;
@@ -300,7 +370,18 @@ async function boot() {
   }
   $('map-error').hidden = true;
   map.onError(code => showMapError(code));
-  map.onPick(pick => { if (state.picking) { stopPick(); showConfirm(pick); } });
+  map.onPick(pick => {
+    if (!state.picking) return;
+    const coordAnchorId = state.coordPick;
+    stopPick();
+    state.coordPick = null;
+    if (coordAnchorId) {
+      state.coordPicks.set(coordAnchorId, { lng: pick.lng, lat: pick.lat });
+      openAdminPanel();
+    } else {
+      showConfirm(pick);
+    }
+  });
   map.onAnchorClick(id => { if (!state.picking) openThread(id); });
   try {
     await Promise.all([refreshAnchors(), refreshFeed()]);
@@ -335,6 +416,7 @@ async function enterAdmin() {
   $('admin-btn').textContent = '管理中';
   toast('管理模式已开启');
   if (state.openAnchorId) openThread(state.openAnchorId);
+  openAdminPanel();
 }
 
 async function resetAll() {
@@ -356,7 +438,7 @@ async function syncAdmin() {
 }
 
 $('publish-btn').addEventListener('click', startPick);
-$('pick-cancel').addEventListener('click', stopPick);
+$('pick-cancel').addEventListener('click', () => { state.coordPick = null; stopPick(); });
 $('zoom-in').addEventListener('click', () => map.zoomBy(1));
 $('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 $('zoom-fit').addEventListener('click', () => map.fitBounds());
@@ -420,14 +502,19 @@ $('feed-toggle').addEventListener('click', () => {
 $('feed-close').addEventListener('click', () => $('feed-panel').classList.remove('open'));
 $('admin-btn').addEventListener('click', () => {
   if (!state.adminToken) enterAdmin();
-  else resetAll();
+  else if ($('admin-panel').hidden) openAdminPanel();
+  else closeAdminPanel();
 });
+$('admin-close').addEventListener('click', closeAdminPanel);
+$('admin-backdrop').addEventListener('click', closeAdminPanel);
+$('admin-reset').addEventListener('click', resetAll);
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (!$('confirm-modal').hidden) $('confirm-modal').hidden = true;
   else if (!$('publish-sheet').hidden) closeSheet();
+  else if (!$('admin-panel').hidden) closeAdminPanel();
   else if (!$('thread-drawer').hidden) closeThread();
-  else if (state.picking) stopPick();
+  else if (state.picking) { state.coordPick = null; stopPick(); }
 });
 
 boot();

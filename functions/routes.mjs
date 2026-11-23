@@ -232,6 +232,22 @@ export function application({ db, storage, secrets, BackendError }) {
       return Response.json({ ok: true });
     }
 
+    if (path === '/admin/poi-coordinate') {
+      if (method !== 'POST') fail('method_not_allowed', 405);
+      requireAdmin(request);
+      const body = await readJson(request);
+      if (typeof body?.anchorId !== 'string' || body.anchorId.length > 64) fail('invalid_input', 400);
+      const lng = Number(body.lng), lat = Number(body.lat);
+      if (!Number.isFinite(lng) || !Number.isFinite(lat)) fail('invalid_input', 400);
+      if (!inBounds(lng, lat)) fail('out_of_bounds', 400);
+      const anchor = await findAnchor(body.anchorId);
+      if (!anchor) fail('anchor_not_found', 404);
+      if (anchor.kind !== 'poi') fail('invalid_input', 400);
+      rows(await db.from('anchors').update({ lng: String(lng), lat: String(lat) })
+        .eq('id', anchor.id).select('id'));
+      return Response.json({ ok: true, anchorId: anchor.id, lng, lat, coordinateSource: 'author-pick' });
+    }
+
     if (path === '/admin/delete') {
       if (method !== 'POST') fail('method_not_allowed', 405);
       requireAdmin(request);

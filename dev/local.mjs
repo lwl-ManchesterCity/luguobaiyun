@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { application } from '../functions/routes.mjs';
 import { createMemoryRuntime, LocalError } from './memory-db.mjs';
 import { poiCoordinate, freeCoordinate } from './fixture-source.mjs';
+import { applyAuthorPick } from './pois-writeback.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const webRoot = join(root, 'web');
@@ -83,6 +84,15 @@ const server = createServer(async (incoming, outgoing) => {
         ...(['GET', 'HEAD'].includes(incoming.method) ? {} : { body: Buffer.concat(chunks) }),
       });
       const response = await handle({ request });
+      if (url.pathname.endsWith('/admin/poi-coordinate') && response.status === 200) {
+        try {
+          const { anchorId, lng, lat } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          const updated = await applyAuthorPick(join(root, 'data/pois.json'), { anchorId, lng, lat });
+          if (updated) stubAnchorIds = stubAnchorIds.filter(id => id !== anchorId);
+        } catch (error) {
+          console.error('pois.json 写回失败:', error.message);
+        }
+      }
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;

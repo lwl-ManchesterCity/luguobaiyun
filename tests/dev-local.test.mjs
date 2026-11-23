@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { resolve } from 'node:path';
+import { mkdtemp, cp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -18,11 +20,11 @@ function freePort() {
   });
 }
 
-async function withDevServer(env, run) {
+async function withDevServer(env, run, scriptRoot = root) {
   const port = await freePort();
   const childEnv = { ...process.env, ...env };
   for (const [name, value] of Object.entries(env)) if (value === undefined) delete childEnv[name];
-  const child = spawn(process.execPath, [resolve(root, 'dev/local.mjs'), String(port)], {
+  const child = spawn(process.execPath, [resolve(scriptRoot, 'dev/local.mjs'), String(port)], {
     env: childEnv,
     stdio: 'ignore',
   });
@@ -61,4 +63,36 @@ test('dev 服务器：未设 ADMIN_TOKEN 时维持夹具现状（无口令 403�
     assert.equal((await adminCheck(base, null)).status, 403);
     assert.equal((await adminCheck(base, 'dev-fixture-token-not-real')).status, 200);
   });
+});
+
+test('dev 服务器：author-pick 保存后同步写回沙箱 pois.json，示意标记摘除', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'luguo-dev-'));
+  try {
+    for (const sub of ['dev', 'functions', 'data']) {
+      await cp(join(root, sub), join(dir, sub), { recursive: true });
+    }
+    await withDevServer({ ADMIN_TOKEN: 'local-test-token-not-real' }, async base => {
+      const before = await (await fetch(`${base}/__dev/coords`)).json();
+      assert.ok(before.stubAnchorIds.includes('a_yerengu'));
+      const res = await fetch(`${base}/functions/v1/app/admin/poi-coordinate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-admin-token': 'local-test-token-not-real' },
+        body: JSON.stringify({ anchorId: 'a_yerengu', lng: 113.312, lat: 23.175 }),
+      });
+      assert.equal(res.status, 200);
+      const written = JSON.parse(await readFile(join(dir, 'data/pois.json'), 'utf8'));
+      const poi = written.pois.find(entry => entry.id === 'a_yerengu');
+      assert.equal(poi.coordinateSource, 'author-pick');
+      assert.equal(poi.lng, 113.312);
+      assert.equal(poi.lat, 23.175);
+      const after = await (await fetch(`${base}/__dev/coords`)).json();
+      assert.ok(!after.stubAnchorIds.includes('a_yerengu'));
+      const anchors = await (await fetch(`${base}/functions/v1/app/anchors`)).json();
+      assert.equal(anchors.find(a => a.id === 'a_yerengu').lng, 113.312);
+      const real = JSON.parse(await readFile(join(root, 'data/pois.json'), 'utf8'));
+      assert.equal(real.pois.find(entry => entry.id === 'a_yerengu').coordinateSource, 'pending');
+    }, dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

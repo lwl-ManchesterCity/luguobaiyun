@@ -240,6 +240,44 @@ test('种子注入：admin/seed 走同一护栏管线，isSample 强制 true，�
   assert.equal(again.anchorsInserted, 0);
 });
 
+test('author-pick 补坐标：无 Token/错 Token 拒，正确 Token 更新 POI 坐标', async () => {
+  const { runtime, call } = setup();
+  runtime.tables.anchors.push({ ...poiRow });
+  const body = { anchorId: 'a_moxingling', lng: 113.31, lat: 23.175 };
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body })).status, 403);
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body, headers: { 'x-admin-token': 'wrong' } })).status, 403);
+  const res = await call('POST', '/admin/poi-coordinate', { body, headers: { 'x-admin-token': ADMIN } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, anchorId: 'a_moxingling', lng: 113.31, lat: 23.175, coordinateSource: 'author-pick' });
+  const row = runtime.tables.anchors.find(a => a.id === 'a_moxingling');
+  assert.equal(row.lng, '113.31');
+  assert.equal(row.lat, '23.175');
+  const anchors = await (await call('GET', '/anchors')).json();
+  assert.equal(anchors[0].lng, 113.31);
+  assert.equal(anchors[0].lat, 23.175);
+});
+
+test('author-pick 护栏：盒外/非有限数/自由钉/未知 id 拒收，坐标不被改动', async () => {
+  const { runtime, call } = setup();
+  runtime.tables.anchors.push({ ...poiRow });
+  runtime.tables.anchors.push({
+    id: 'a_free_x', kind: 'free', name: '自由钉', lng: '113.3', lat: '23.18',
+    status: 'active', created_at: new Date().toISOString(), card_count: 0,
+  });
+  const auth = { 'x-admin-token': ADMIN };
+  const outside = await call('POST', '/admin/poi-coordinate', { body: { anchorId: 'a_moxingling', lng: 113.62, lat: 23.18 }, headers: auth });
+  assert.equal(outside.status, 400);
+  assert.equal((await outside.json()).error, 'out_of_bounds');
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body: { anchorId: 'a_moxingling', lng: 'abc', lat: 23.18 }, headers: auth })).status, 400);
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body: { anchorId: 'a_moxingling' }, headers: auth })).status, 400);
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body: { anchorId: 'a_free_x', lng: 113.3, lat: 23.18 }, headers: auth })).status, 400);
+  assert.equal((await call('POST', '/admin/poi-coordinate', { body: { anchorId: 'a_missing', lng: 113.3, lat: 23.18 }, headers: auth })).status, 404);
+  assert.equal((await call('GET', '/admin/poi-coordinate', { headers: auth })).status, 405);
+  const row = runtime.tables.anchors.find(a => a.id === 'a_moxingling');
+  assert.equal(row.lng, poiRow.lng);
+  assert.equal(row.lat, poiRow.lat);
+});
+
 test('路由边界：缺参数 400、未知路径 404、错误方法 405', async () => {
   const { call } = setup();
   assert.equal((await call('GET', '/cards')).status, 400);
