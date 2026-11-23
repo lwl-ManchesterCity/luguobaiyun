@@ -1,17 +1,157 @@
 {
   "note": "附录 A 草稿清单（待作者确认增删）。lng/lat 为高德 POI 搜索取得的 GCJ-02 真实坐标，取到前为 null；stub 为仅供本地演示的示意坐标，绝不是真实坐标，云端注入默认拒绝使用（--allow-stub 仅限预览演示）。",
   "pois": [
-    { "id": "a_moxingling", "name": "摩星岭", "searchName": "摩星岭", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3070, "lat": 23.1830 } },
-    { "id": "a_mingzhulou", "name": "明珠楼", "searchName": "明珠楼", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2990, "lat": 23.1900 } },
-    { "id": "a_shandingguangchang", "name": "山顶广场", "searchName": "白云山山顶广场", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2930, "lat": 23.1700 } },
-    { "id": "a_yerengu", "name": "野人谷", "searchName": "白云山野人谷", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3120, "lat": 23.1750 } },
-    { "id": "a_longhugang", "name": "龙虎岗", "searchName": "龙虎岗", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3180, "lat": 23.1860 } },
-    { "id": "a_guangzhoubeilin", "name": "广州碑林", "searchName": "广州碑林", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2960, "lat": 23.1760 } },
-    { "id": "a_huangpodong", "name": "黄婆洞水库", "searchName": "黄婆洞水库", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2880, "lat": 23.1850 } },
-    { "id": "a_yunluo", "name": "云萝植物园", "searchName": "云萝植物园", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2830, "lat": 23.1750 } },
-    { "id": "a_main_entrance", "name": "白云山风景名胜区", "searchName": "白云山风景名胜区南门", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2800, "lat": 23.1550 }, "note": "主入口" },
-    { "id": "a_mingquanju", "name": "鸣泉居", "searchName": "鸣泉居", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2900, "lat": 23.1930 }, "note": "酒店参照点，可选，待作者确认" },
-    { "id": "a_wulonggu", "name": "五龙谷", "searchName": "白云山五龙谷", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3220, "lat": 23.1700 } },
-    { "id": "a_jingtaikeng", "name": "景泰坑", "searchName": "景泰坑", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2760, "lat": 23.1630 } }
+    {
+      "id": "a_moxingling",
+      "name": "摩星岭",
+      "searchName": "摩星岭",
+      "lng": 113.300986,
+      "lat": 23.182549,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.307,
+        "lat": 23.183
+      },
+      "amapPoiName": "摩星岭"
+    },
+    {
+      "id": "a_mingzhulou",
+      "name": "明珠楼",
+      "searchName": "明珠楼",
+      "lng": 113.306416,
+      "lat": 23.193348,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.299,
+        "lat": 23.19
+      },
+      "amapPoiName": "明珠楼"
+    },
+    {
+      "id": "a_shandingguangchang",
+      "name": "山顶广场",
+      "searchName": "白云山山顶广场",
+      "lng": 113.301193,
+      "lat": 23.171762,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.293,
+        "lat": 23.17
+      },
+      "amapPoiName": "山顶广场"
+    },
+    {
+      "id": "a_yerengu",
+      "name": "野人谷",
+      "searchName": "白云山野人谷",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.312,
+        "lat": 23.175
+      }
+    },
+    {
+      "id": "a_longhugang",
+      "name": "龙虎岗",
+      "searchName": "龙虎岗",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.318,
+        "lat": 23.186
+      }
+    },
+    {
+      "id": "a_guangzhoubeilin",
+      "name": "广州碑林",
+      "searchName": "广州碑林",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.296,
+        "lat": 23.176
+      }
+    },
+    {
+      "id": "a_huangpodong",
+      "name": "黄婆洞水库",
+      "searchName": "黄婆洞水库",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.288,
+        "lat": 23.185
+      }
+    },
+    {
+      "id": "a_yunluo",
+      "name": "云萝植物园",
+      "searchName": "云萝植物园",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.283,
+        "lat": 23.175
+      }
+    },
+    {
+      "id": "a_main_entrance",
+      "name": "白云山风景名胜区",
+      "searchName": "白云山风景名胜区南门",
+      "lng": null,
+      "lat": null,
+      "coordinateSource": "pending",
+      "stub": {
+        "lng": 113.28,
+        "lat": 23.155
+      },
+      "note": "主入口"
+    },
+    {
+      "id": "a_mingquanju",
+      "name": "鸣泉居",
+      "searchName": "鸣泉居",
+      "lng": 113.287675,
+      "lat": 23.186538,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.29,
+        "lat": 23.193
+      },
+      "note": "酒店参照点，可选，待作者确认",
+      "amapPoiName": "广州鸣泉居酒店"
+    },
+    {
+      "id": "a_wulonggu",
+      "name": "五龙谷",
+      "searchName": "白云山五龙谷",
+      "lng": 113.292632,
+      "lat": 23.173785,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.322,
+        "lat": 23.17
+      },
+      "amapPoiName": "五龙谷"
+    },
+    {
+      "id": "a_jingtaikeng",
+      "name": "景泰坑",
+      "searchName": "景泰坑",
+      "lng": 113.280962,
+      "lat": 23.159307,
+      "coordinateSource": "amap-poi",
+      "stub": {
+        "lng": 113.276,
+        "lat": 23.163
+      },
+      "amapPoiName": "景泰坑(公交站)"
+    }
   ]
 }
