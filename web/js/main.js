@@ -1,0 +1,358 @@
+import { api, friendlyError } from './api.js';
+import { config } from './config.js';
+import { createMapAdapter } from './map/adapter.js';
+import { resolveTarget, distanceMeters } from './geo.js';
+import { reencodeImage, blobToBase64 } from './image-pipeline.js';
+
+const $ = id => document.getElementById(id);
+const map = createMapAdapter();
+const state = {
+  anchors: [],
+  feed: [],
+  picking: false,
+  pendingPick: null,
+  sheetTarget: null,
+  imageBlob: null,
+  openAnchorId: null,
+  adminToken: sessionStorage.getItem('luguo-admin') ?? null,
+  submitting: false,
+};
+
+function toast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+function timeAgo(iso) {
+  const diff = Date.now() - Date.parse(iso);
+  if (diff < 60_000) return '刚刚';
+  if (diff < 3600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3600_000)} 小时前`;
+  return new Date(iso).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+}
+
+const anchorById = id => state.anchors.find(a => a.id === id);
+
+async function refreshAnchors() {
+  state.anchors = await api.anchors();
+  map.setAnchors(state.anchors);
+}
+
+async function refreshFeed() {
+  state.feed = await api.latest(30);
+  const list = $('feed-list');
+  list.innerHTML = '';
+  $('feed-empty').hidden = state.feed.length > 0;
+  for (const card of state.feed) {
+    const item = document.createElement('li');
+    item.className = 'feed-item';
+    const where = document.createElement('p');
+    where.className = 'where';
+    where.textContent = anchorById(card.anchorId)?.name ?? '山里的某个角落';
+    const snippet = document.createElement('p');
+    snippet.className = 'snippet';
+    snippet.textContent = card.text ?? '📷 一张图';
+    const when = document.createElement('p');
+    when.className = 'when';
+    when.textContent = timeAgo(card.createdAt);
+    item.append(where, snippet, when);
+    if (card.imageUrl) {
+      const img = document.createElement('img');
+      img.src = card.imageUrl;
+      img.alt = '';
+      img.loading = 'lazy';
+      item.appendChild(img);
+    }
+    item.addEventListener('click', () => {
+      $('feed-panel').classList.remove('open');
+      map.focusAnchor(card.anchorId);
+      openThread(card.anchorId);
+    });
+    list.appendChild(item);
+  }
+}
+
+function cardElement(card) {
+  const el = document.createElement('article');
+  el.className = 'card' + (card.kind === 'text' ? ' text-only' : '');
+  if (card.imageUrl) {
+    const img = document.createElement('img');
+    img.src = card.imageUrl;
+    img.alt = '山友留下的图';
+    img.loading = 'lazy';
+    el.appendChild(img);
+  }
+  if (card.text) {
+    const text = document.createElement('p');
+    text.className = 'card-text';
+    text.textContent = card.text;
+    el.appendChild(text);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'card-meta';
+  const when = document.createElement('span');
+  when.textContent = timeAgo(card.createdAt);
+  meta.appendChild(when);
+  if (card.isSample) {
+    const badge = document.createElement('span');
+    badge.className = 'chip chip-sample';
+    badge.textContent = '示例';
+    meta.appendChild(badge);
+  }
+  if (state.adminToken) {
+    const del = document.createElement('button');
+    del.className = 'btn admin-delete';
+    del.type = 'button';
+    del.textContent = '删除';
+    del.addEventListener('click', async () => {
+      if (!confirm('删除这条卡？')) return;
+      try {
+        await api.adminDelete(card.id, state.adminToken);
+        toast('已删除');
+        await Promise.all([refreshAnchors(), refreshFeed()]);
+        if (state.openAnchorId) openThread(state.openAnchorId);
+      } catch (error) { toast(friendlyError(error.code)); }
+    });
+    meta.appendChild(del);
+  }
+  el.appendChild(meta);
+  return el;
+}
+
+async function openThread(anchorId) {
+  const anchor = anchorById(anchorId);
+  if (!anchor) { toast('这个地点不在了'); return; }
+  state.openAnchorId = anchorId;
+  $('thread-title').textContent = anchor.name;
+  $('thread-meta').textContent = `${anchor.kind === 'poi' ? '命名景点' : '自由钉'} · ${anchor.cardCount} 条记忆`;
+  const list = $('thread-list');
+  list.innerHTML = '';
+  $('thread-empty').hidden = true;
+  $('thread-drawer').hidden = false;
+  $('drawer-backdrop').hidden = false;
+  try {
+    const cards = await api.cardsByAnchor(anchorId);
+    $('thread-empty').hidden = cards.length > 0;
+    for (const card of cards) list.appendChild(cardElement(card));
+  } catch (error) {
+    toast(friendlyError(error.code));
+  }
+}
+
+function closeThread() {
+  state.openAnchorId = null;
+  $('thread-drawer').hidden = true;
+  $('drawer-backdrop').hidden = true;
+}
+
+function startPick() {
+  closeThread();
+  state.picking = true;
+  map.setPicking(true);
+  $('pick-hint').hidden = false;
+}
+
+function stopPick() {
+  state.picking = false;
+  map.setPicking(false);
+  $('pick-hint').hidden = true;
+}
+
+function showConfirm(pick) {
+  const target = resolveTarget({ lng: pick.lng, lat: pick.lat, zoom: map.getZoom(), anchors: state.anchors });
+  if (target.type === 'out_of_bounds') { toast('只能在白云山范围内落钉'); return; }
+  state.pendingPick = { ...pick, zoom: map.getZoom(), target };
+  const reuseRow = $('confirm-reuse');
+  const nameRow = $('confirm-name-row');
+  reuseRow.hidden = target.type !== 'free_nearby';
+  if (target.type === 'poi') {
+    $('confirm-target').textContent = `${anchorById(target.anchorId)?.name ?? '景点'}（命名景点）`;
+    nameRow.hidden = true;
+  } else if (target.type === 'free_nearby') {
+    const anchor = anchorById(target.anchorId);
+    $('confirm-target').textContent = `附近已有自由钉「${anchor?.name ?? ''}」（约 ${Math.round(target.distance)} 米）`;
+    nameRow.hidden = true;
+    reuseRow.querySelector('input[value="reuse"]').checked = true;
+  } else {
+    $('confirm-target').textContent = '新自由钉';
+    nameRow.hidden = false;
+  }
+  $('pin-name').value = '';
+  $('confirm-coords').textContent = `${pick.lng.toFixed(5)}, ${pick.lat.toFixed(5)} · 缩放 ${Math.round(map.getZoom())}`;
+  $('confirm-modal').hidden = false;
+}
+
+function confirmTarget() {
+  const { lng, lat, zoom, target } = state.pendingPick;
+  if (target.type === 'poi') return { anchorId: target.anchorId, label: anchorById(target.anchorId)?.name };
+  if (target.type === 'free_nearby') {
+    const reuse = $('confirm-reuse').querySelector('input:checked').value === 'reuse';
+    if (reuse) return { anchorId: target.anchorId, label: anchorById(target.anchorId)?.name };
+  }
+  const name = $('pin-name').value.trim();
+  return { lng, lat, zoom, ...(name ? { name } : {}), label: name || '新自由钉' };
+}
+
+function openSheet(target) {
+  state.sheetTarget = target;
+  state.imageBlob = null;
+  $('card-text').value = '';
+  $('text-count').textContent = '0';
+  $('card-image').value = '';
+  $('image-preview').hidden = true;
+  $('sheet-error').hidden = true;
+  $('sheet-target').textContent = `发布到：${target.label ?? '所选位置'}`;
+  $('sheet-submit').disabled = true;
+  $('publish-sheet').hidden = false;
+  $('sheet-backdrop').hidden = false;
+  $('card-text').focus();
+}
+
+function closeSheet() {
+  $('publish-sheet').hidden = true;
+  $('sheet-backdrop').hidden = true;
+  state.sheetTarget = null;
+}
+
+function updateSubmitState() {
+  $('sheet-submit').disabled = state.submitting || (!$('card-text').value.trim() && !state.imageBlob);
+}
+
+async function submitCard() {
+  if (state.submitting || !state.sheetTarget) return;
+  state.submitting = true;
+  updateSubmitState();
+  $('sheet-error').hidden = true;
+  try {
+    const payload = { ...state.sheetTarget };
+    delete payload.label;
+    const text = $('card-text').value.trim();
+    if (text) payload.text = text;
+    if (state.imageBlob) payload.image = { data: await blobToBase64(state.imageBlob) };
+    const result = await api.publish(payload);
+    closeSheet();
+    stopPick();
+    await Promise.all([refreshAnchors(), refreshFeed()]);
+    toast('已留在山上');
+    map.focusAnchor(result.anchor.id);
+    openThread(result.anchor.id);
+  } catch (error) {
+    $('sheet-error').textContent = friendlyError(error.code);
+    $('sheet-error').hidden = false;
+  } finally {
+    state.submitting = false;
+    updateSubmitState();
+  }
+}
+
+async function boot() {
+  if (['127.0.0.1', 'localhost'].includes(location.hostname)) $('local-chip').hidden = false;
+  if (new URLSearchParams(location.search).get('admin') === '1') {
+    $('admin-btn').hidden = false;
+    if (state.adminToken) $('admin-btn').textContent = '管理中';
+  }
+  try {
+    await map.init($('map-container'));
+  } catch {
+    $('map-error').hidden = false;
+    return;
+  }
+  map.onPick(pick => { if (state.picking) { stopPick(); showConfirm(pick); } });
+  map.onAnchorClick(id => { if (!state.picking) openThread(id); });
+  try {
+    await Promise.all([refreshAnchors(), refreshFeed()]);
+  } catch (error) {
+    toast(friendlyError(error.code));
+  }
+}
+
+$('publish-btn').addEventListener('click', startPick);
+$('pick-cancel').addEventListener('click', stopPick);
+$('zoom-in').addEventListener('click', () => map.zoomBy(1));
+$('zoom-out').addEventListener('click', () => map.zoomBy(-1));
+$('zoom-fit').addEventListener('click', () => map.fitBounds());
+$('map-retry').addEventListener('click', () => { $('map-error').hidden = true; boot(); });
+$('thread-close').addEventListener('click', closeThread);
+$('drawer-backdrop').addEventListener('click', closeThread);
+$('thread-publish').addEventListener('click', () => {
+  const anchor = anchorById(state.openAnchorId);
+  if (!anchor) return;
+  closeThread();
+  openSheet({ anchorId: anchor.id, label: anchor.name });
+});
+$('confirm-cancel').addEventListener('click', () => { $('confirm-modal').hidden = true; });
+$('confirm-ok').addEventListener('click', () => {
+  $('confirm-modal').hidden = true;
+  openSheet(confirmTarget());
+});
+$('confirm-reuse').addEventListener('change', () => {
+  const reuse = $('confirm-reuse').querySelector('input:checked').value === 'reuse';
+  $('confirm-name-row').hidden = reuse;
+});
+$('sheet-close').addEventListener('click', closeSheet);
+$('sheet-backdrop').addEventListener('click', closeSheet);
+$('card-text').addEventListener('input', () => {
+  $('text-count').textContent = String([...$('card-text').value].length);
+  updateSubmitState();
+});
+$('card-image').addEventListener('change', async () => {
+  const file = $('card-image').files?.[0];
+  if (!file) return;
+  $('sheet-error').hidden = true;
+  try {
+    state.imageBlob = await reencodeImage(file);
+    $('image-preview-img').src = URL.createObjectURL(state.imageBlob);
+    $('image-preview').hidden = false;
+  } catch (error) {
+    state.imageBlob = null;
+    $('card-image').value = '';
+    $('sheet-error').textContent = friendlyError(error.code);
+    $('sheet-error').hidden = false;
+  }
+  updateSubmitState();
+});
+$('image-remove').addEventListener('click', () => {
+  state.imageBlob = null;
+  $('card-image').value = '';
+  $('image-preview').hidden = true;
+  updateSubmitState();
+});
+$('sheet-submit').addEventListener('click', submitCard);
+$('feed-toggle').addEventListener('click', () => {
+  const open = $('feed-panel').classList.toggle('open');
+  $('feed-toggle').setAttribute('aria-expanded', String(open));
+  if (open) refreshFeed().catch(() => {});
+});
+$('feed-close').addEventListener('click', () => $('feed-panel').classList.remove('open'));
+$('admin-btn').addEventListener('click', async () => {
+  if (!state.adminToken) {
+    const token = prompt('管理口令（Sites Secret ADMIN_TOKEN）');
+    if (!token) return;
+    state.adminToken = token;
+    sessionStorage.setItem('luguo-admin', token);
+    $('admin-btn').textContent = '管理中';
+    toast('管理模式已开启');
+    if (state.openAnchorId) openThread(state.openAnchorId);
+    return;
+  }
+  if (confirm('一键重置？将清除游客卡与自由钉，保留景点与示例种子。')) {
+    try {
+      const result = await api.adminReset(state.adminToken);
+      toast(`已重置：${result.deletedCards} 条卡、${result.deletedFreeAnchors} 个自由钉`);
+      closeThread();
+      await Promise.all([refreshAnchors(), refreshFeed()]);
+    } catch (error) { toast(friendlyError(error.code)); }
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (!$('confirm-modal').hidden) $('confirm-modal').hidden = true;
+  else if (!$('publish-sheet').hidden) closeSheet();
+  else if (!$('thread-drawer').hidden) closeThread();
+  else if (state.picking) stopPick();
+});
+
+boot();

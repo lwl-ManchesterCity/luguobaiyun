@@ -1,0 +1,17 @@
+{
+  "note": "附录 A 草稿清单（待作者确认增删）。lng/lat 为高德 POI 搜索取得的 GCJ-02 真实坐标，取到前为 null；stub 为仅供本地演示的示意坐标，绝不是真实坐标，云端注入默认拒绝使用（--allow-stub 仅限预览演示）。",
+  "pois": [
+    { "id": "a_moxingling", "name": "摩星岭", "searchName": "摩星岭", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3070, "lat": 23.1830 } },
+    { "id": "a_mingzhulou", "name": "明珠楼", "searchName": "明珠楼", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2990, "lat": 23.1900 } },
+    { "id": "a_shandingguangchang", "name": "山顶广场", "searchName": "白云山山顶广场", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2930, "lat": 23.1700 } },
+    { "id": "a_yerengu", "name": "野人谷", "searchName": "白云山野人谷", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3120, "lat": 23.1750 } },
+    { "id": "a_longhugang", "name": "龙虎岗", "searchName": "龙虎岗", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3180, "lat": 23.1860 } },
+    { "id": "a_guangzhoubeilin", "name": "广州碑林", "searchName": "广州碑林", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2960, "lat": 23.1760 } },
+    { "id": "a_huangpodong", "name": "黄婆洞水库", "searchName": "黄婆洞水库", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2880, "lat": 23.1850 } },
+    { "id": "a_yunluo", "name": "云萝植物园", "searchName": "云萝植物园", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2830, "lat": 23.1750 } },
+    { "id": "a_main_entrance", "name": "白云山风景名胜区", "searchName": "白云山风景名胜区南门", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2800, "lat": 23.1550 }, "note": "主入口" },
+    { "id": "a_mingquanju", "name": "鸣泉居", "searchName": "鸣泉居", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2900, "lat": 23.1930 }, "note": "酒店参照点，可选，待作者确认" },
+    { "id": "a_wulonggu", "name": "五龙谷", "searchName": "白云山五龙谷", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.3220, "lat": 23.1700 } },
+    { "id": "a_jingtaikeng", "name": "景泰坑", "searchName": "景泰坑", "lng": null, "lat": null, "coordinateSource": "pending", "stub": { "lng": 113.2760, "lat": 23.1630 } }
+  ]
+}
