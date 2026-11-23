@@ -444,10 +444,17 @@ $('pick-cancel').addEventListener('click', () => { state.coordPick = null; stopP
 $('zoom-in').addEventListener('click', () => map.zoomBy(1));
 $('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 $('zoom-fit').addEventListener('click', () => map.fitBounds());
+$('birdseye').addEventListener('click', () => {
+  const button = $('birdseye');
+  const on = button.getAttribute('aria-pressed') !== 'true';
+  map.setBirdseye?.(on);
+  button.setAttribute('aria-pressed', String(on));
+});
 $('map-retry').addEventListener('click', async () => {
   showMapLoading();
   map.destroy?.();
   map = createMapAdapter();
+  $('birdseye').setAttribute('aria-pressed', 'false');
   await boot();
 });
 $('thread-close').addEventListener('click', closeThread);

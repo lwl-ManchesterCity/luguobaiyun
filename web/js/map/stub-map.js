@@ -230,6 +230,7 @@ export function createStubMap() {
       render();
     },
     setPreviews() {},
+    setBirdseye() {},
     setAnchors(list) {
       anchors = list;
       layer.innerHTML = '';
@@ -259,6 +260,7 @@ export function createStubMap() {
       render();
     },
     getZoom: () => zoom,
+    getCenter: () => ({ lng: center.lng, lat: center.lat }),
     zoomBy(delta) {
       zoom = clampZoom(zoom + delta);
       labelsDirty = true;

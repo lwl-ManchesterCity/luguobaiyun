@@ -211,6 +211,7 @@ body.is-admin #local-chip { display: none; }
   z-index: 15;
 }
 .map-controls .btn { background: var(--site-surface); }
+.map-controls .btn[aria-pressed="true"] { color: var(--site-accent); border-color: var(--site-accent); }
 .map-error {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;

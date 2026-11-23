@@ -1,5 +1,5 @@
 // 高德 JS API v2 适配器：与 stub 同契约。Key 由作者填在 config.js（前端公开值，靠域名白名单防盗用）。
-import { BAIYUN_BOUNDS, clampZoom, ZOOM_MIN, ZOOM_MAX } from '../geo.js';
+import { BAIYUN_BOUNDS, clampZoom, inBounds, ZOOM_MIN, ZOOM_MAX } from '../geo.js';
 import { heatTier } from './stub-map.js';
 import { HIT_RADIUS_PX, labelPriority, planCards, resolvePointer } from './hit-test.js';
 
@@ -10,6 +10,9 @@ const LOAD_TIMEOUT_MS = 12000;
 const RENDER_TIMEOUT_MS = 15000;
 const TILE_ERROR_LIMIT = 4;
 const CLICK_DEDUPE_MS = 120;
+// NASA SRTM 30m 烘焙地形，脚本 scripts/build-terrain.mjs；与 BAIYUN_BOUNDS 同 bounds。
+const TERRAIN_URL = '/assets/terrain-baiyun.png';
+const BIRDSEYE_PITCH = 55;
 
 // 坐标一律 GCJ-02 原样透传：高德底图、POI 搜索、落钉落库同一坐标系，不做任何转换。
 export function buildAmapScriptUrl(key, version = AMAP_VERSION) {
@@ -66,6 +69,9 @@ export function createAmapMap(config = {}) {
   let anchors = [];
   let previews = new Map();
   let hitRects = new Map();
+  let terrainLayer = null;
+  let birdseye = false;
+  let view = null;
   const markers = new Map();
   const contents = new Map();
   let pickCb = null, anchorCb = null, errorCb = null;
@@ -240,6 +246,47 @@ export function createAmapMap(config = {}) {
     }
   }
 
+  // 鸟瞰倾斜是相机动画（mapmove 逐帧触发），布局最多每帧一次。
+  let layoutQueued = false;
+  function queueLayout() {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => { layoutQueued = false; layoutOverlays(); });
+  }
+
+  function ensureTerrainLayer() {
+    if (terrainLayer) return terrainLayer;
+    terrainLayer = new AMap.ImageLayer({
+      url: TERRAIN_URL,
+      bounds: new AMap.Bounds(
+        [BAIYUN_BOUNDS.minLng, BAIYUN_BOUNDS.minLat],
+        [BAIYUN_BOUNDS.maxLng, BAIYUN_BOUNDS.maxLat],
+      ),
+      zooms: [ZOOM_MIN, ZOOM_MAX],
+      zIndex: 10,
+    });
+    return terrainLayer;
+  }
+
+  function applyBirdseye(on) {
+    if (birdseye === !!on || !map) { birdseye = !!on; return; }
+    birdseye = !!on;
+    const center = map.getCenter();
+    const lng = num(center, 'getLng'), lat = num(center, 'getLat');
+    // 视野已离开白云山时，鸟瞰直接回到全山（作者常在地图被拖走后找山）
+    const refit = birdseye && !inBounds(lng, lat);
+    view = { lng, lat, zoom: map.getZoom() };
+    clearMarkers();
+    map.destroy();
+    map = null;
+    terrainLayer = null;
+    buildMap(birdseye ? '3D' : '2D');
+    if (refit) {
+      const bounds = poiBounds(anchors);
+      map.setBounds(new AMap.Bounds([bounds.minLng, bounds.minLat], [bounds.maxLng, bounds.maxLat]));
+    }
+  }
+
   function clearMarkers() {
     if (map) for (const marker of markers.values()) map.remove(marker);
     markers.clear();
@@ -293,30 +340,43 @@ export function createAmapMap(config = {}) {
     renderTimer = setTimeout(() => fail('map_render_timeout'), RENDER_TIMEOUT_MS);
   }
 
-  async function mount() {
-    tileErrors = 0;
-    reported = false;
-    firstPaint = { promise: null, settle: null };
-    firstPaint.promise = new Promise((resolve, reject) => { firstPaint.settle = { resolve, reject }; });
+  // 鸟瞰需要 viewMode:'3D'（2D 下 setPitch 无效），但 3D 模式下高德对视口外
+  // 坐标的容器投影不准，B1 对齐门禁过不了；所以常驻 2D，切换时整图重建。
+  function buildMap(viewMode) {
     map = new AMap.Map(container, {
-      zoom: DEFAULT_ZOOM,
-      center: [(BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2, (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2],
+      zoom: view?.zoom ?? DEFAULT_ZOOM,
+      center: view
+        ? [view.lng, view.lat]
+        : [(BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2, (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2],
       // 底图用高德标准浅色（作者确认，与官网默认观感一致），不自定义深色 mapStyle
       mapStyle: 'amap://styles/normal',
-      viewMode: '2D',
+      viewMode,
+      pitch: viewMode === '3D' ? BIRDSEYE_PITCH : 0,
       zooms: [ZOOM_MIN, ZOOM_MAX],
     });
     map.on('complete', () => { stopWatch(); layoutOverlays(); firstPaint.settle?.resolve(); });
     map.on('zoomend', layoutOverlays);
     map.on('moveend', layoutOverlays);
+    map.on('mapmove', queueLayout);
     map.on('click', handleClick);
-    watchTiles();
     renderMarkers();
+    if (birdseye) map.add(ensureTerrainLayer());
+  }
+
+  async function mount() {
+    tileErrors = 0;
+    reported = false;
+    firstPaint = { promise: null, settle: null };
+    firstPaint.promise = new Promise((resolve, reject) => { firstPaint.settle = { resolve, reject }; });
+    buildMap('2D');
+    watchTiles();
     if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
       window.__mapProbe = {
         zoom: zoomNow,
         projectById: id => { const anchor = anchors.find(a => a.id === id); return anchor ? project(anchor) : null; },
         centers: () => centers(),
+        pitch: () => map?.getPitch?.() ?? 0,
+        birdseye: () => birdseye,
       };
     }
     await firstPaint.promise;
@@ -354,9 +414,17 @@ export function createAmapMap(config = {}) {
       map.setBounds(new AMap.Bounds([bounds.minLng, bounds.minLat], [bounds.maxLng, bounds.maxLat]));
     },
     getZoom: zoomNow,
+    getCenter() {
+      const center = map?.getCenter?.();
+      if (!center) return null;
+      return { lng: num(center, 'getLng'), lat: num(center, 'getLat') };
+    },
     zoomBy(delta) {
       if (!map) return;
       map.setZoom(clampZoom(map.getZoom() + delta));
+    },
+    setBirdseye(on = !birdseye) {
+      applyBirdseye(on);
     },
     setPicking(on) {
       picking = on;
@@ -380,6 +448,8 @@ export function createAmapMap(config = {}) {
       clearMarkers();
       map?.destroy();
       map = null;
+      terrainLayer = null;
+      birdseye = false;
       if (window.__mapProbe) delete window.__mapProbe;
     },
   };
