@@ -16,6 +16,7 @@ const state = {
   openAnchorId: null,
   adminToken: sessionStorage.getItem('luguo-admin') ?? null,
   submitting: false,
+  stubAnchorIds: new Set(),
 };
 
 function toast(message) {
@@ -37,8 +38,22 @@ function timeAgo(iso) {
 const anchorById = id => state.anchors.find(a => a.id === id);
 
 async function refreshAnchors() {
-  state.anchors = await api.anchors();
+  const list = await api.anchors();
+  state.anchors = state.stubAnchorIds.size
+    ? list.map(a => (state.stubAnchorIds.has(a.id) ? { ...a, coordNote: '示意坐标' } : a))
+    : list;
   map.setAnchors(state.anchors);
+}
+
+// 本地夹具的示意坐标清单只存在于 dev 服务器；生产无此端点，静默跳过。
+async function loadStubAnchorIds() {
+  if (!['127.0.0.1', 'localhost'].includes(location.hostname)) return;
+  try {
+    const response = await fetch('/__dev/coords');
+    if (!response.ok) return;
+    const data = await response.json();
+    state.stubAnchorIds = new Set(data.stubAnchorIds ?? []);
+  } catch { /* 非 dev 服务器 */ }
 }
 
 async function refreshFeed() {
@@ -127,7 +142,7 @@ async function openThread(anchorId) {
   if (!anchor) { toast('这个地点不在了'); return; }
   state.openAnchorId = anchorId;
   $('thread-title').textContent = anchor.name;
-  $('thread-meta').textContent = `${anchor.kind === 'poi' ? '命名景点' : '自由钉'} · ${anchor.cardCount} 条记忆`;
+  $('thread-meta').textContent = `${anchor.kind === 'poi' ? '命名景点' : '自由钉'} · ${anchor.cardCount} 条记忆${anchor.coordNote ? ` · ${anchor.coordNote}` : ''}`;
   const list = $('thread-list');
   list.innerHTML = '';
   $('thread-empty').hidden = true;
@@ -169,7 +184,8 @@ function showConfirm(pick) {
   const nameRow = $('confirm-name-row');
   reuseRow.hidden = target.type !== 'free_nearby';
   if (target.type === 'poi') {
-    $('confirm-target').textContent = `${anchorById(target.anchorId)?.name ?? '景点'}（命名景点）`;
+    const anchor = anchorById(target.anchorId);
+    $('confirm-target').textContent = `${anchor?.name ?? '景点'}（命名景点${anchor?.coordNote ? ` · ${anchor.coordNote}` : ''}）`;
     nameRow.hidden = true;
   } else if (target.type === 'free_nearby') {
     const anchor = anchorById(target.anchorId);
@@ -276,6 +292,7 @@ async function boot() {
     syncAdmin();
   }
   try {
+    await loadStubAnchorIds();
     await map.init($('map-container'));
   } catch (error) {
     showMapError(error?.message);

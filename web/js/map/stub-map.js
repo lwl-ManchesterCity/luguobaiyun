@@ -158,6 +158,7 @@ export function createStubMap() {
     el.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
     el.dataset.anchorId = anchor.id;
     el.title = anchor.name;
+    const labelText = anchor.coordNote ? `${anchor.name} · ${anchor.coordNote}` : anchor.name;
     const glow = document.createElement('span');
     glow.className = 'glow';
     const dot = document.createElement('span');
@@ -165,7 +166,7 @@ export function createStubMap() {
     dot.appendChild(glow);
     const label = document.createElement('span');
     label.className = 'label';
-    label.textContent = anchor.name;
+    label.textContent = labelText;
     el.append(dot, label);
     // 点击统一由 pointerup 的最近圆心命中测试分发：容器 setPointerCapture 会把 click 重定向到容器，
     // 挂在本元素上的 click 在真实浏览器里不会触发（P2-D2 实测发现）。

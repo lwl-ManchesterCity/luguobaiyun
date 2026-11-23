@@ -5,21 +5,32 @@ import { resolve, join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { application } from '../functions/routes.mjs';
 import { createMemoryRuntime, LocalError } from './memory-db.mjs';
+import { poiCoordinate, freeCoordinate } from './fixture-source.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const webRoot = join(root, 'web');
+let stubAnchorIds = [];
 
 async function loadFixtureSeed() {
   try {
     const pois = JSON.parse(await readFile(join(root, 'data/pois.json'), 'utf8'));
     const seedCards = JSON.parse(await readFile(join(root, 'data/seed-cards.json'), 'utf8'));
-    const anchors = pois.pois.filter(p => p.stub).map(p => ({
-      id: p.id, kind: 'poi', name: p.name, lng: String(p.stub.lng), lat: String(p.stub.lat),
-      status: 'active', created_at: new Date(Date.now() - 30 * 86400_000).toISOString(), card_count: 0,
-    }));
-    for (const free of seedCards.freeAnchors ?? []) {
+    const anchors = [];
+    for (const poi of pois.pois) {
+      const coord = poiCoordinate(poi);
+      if (!coord) continue;
+      if (coord.coordSource === 'stub') stubAnchorIds.push(poi.id);
       anchors.push({
-        id: free.id, kind: 'free', name: free.name, lng: String(free.stub.lng), lat: String(free.stub.lat),
+        id: poi.id, kind: 'poi', name: poi.name, lng: String(coord.lng), lat: String(coord.lat),
+        status: 'active', created_at: new Date(Date.now() - 30 * 86400_000).toISOString(), card_count: 0,
+      });
+    }
+    for (const free of seedCards.freeAnchors ?? []) {
+      const coord = freeCoordinate(free);
+      if (!coord) continue;
+      stubAnchorIds.push(free.id);
+      anchors.push({
+        id: free.id, kind: 'free', name: free.name, lng: String(coord.lng), lat: String(coord.lat),
         status: 'active', created_at: new Date(Date.now() - 20 * 86400_000).toISOString(), card_count: 0,
       });
     }
@@ -53,6 +64,11 @@ const port = Number(process.argv[2] ?? 8787);
 const server = createServer(async (incoming, outgoing) => {
   try {
     const url = new URL(incoming.url, `http://${incoming.headers.host}`);
+    if (url.pathname === '/__dev/coords') {
+      outgoing.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      outgoing.end(JSON.stringify({ stubAnchorIds }));
+      return;
+    }
     if (url.pathname.startsWith('/functions/v1/app')) {
       const chunks = [];
       let size = 0;

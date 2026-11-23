@@ -66,6 +66,14 @@ test('发布文字卡：创建自由钉 + 卡，响应不含 ipHash', async () =
   assert.equal(feed[0].id, data.card.id);
 });
 
+test('小数缩放（高德 getZoom）：照常发布，不做整数硬校验', async () => {
+  const { call } = setup();
+  const res = await call('POST', '/card', { body: { lng: 113.2945, lat: 23.1685, zoom: 12.75, text: '真机缩放是小数' } });
+  assert.equal(res.status, 201);
+  const outOfRange = await call('POST', '/card', { body: { lng: 113.2945, lat: 23.1685, zoom: 25, text: 'x' } });
+  assert.equal(outOfRange.status, 400);
+});
+
 test('发布到已有锚点：anchorId 复用，不新建', async () => {
   const { runtime, call } = setup();
   runtime.tables.anchors.push({ ...poiRow });

@@ -199,7 +199,8 @@ export function application({ db, storage, secrets, BackendError }) {
         const lng = Number(body.lng), lat = Number(body.lat);
         const zoom = body.zoom === undefined ? 15 : Number(body.zoom);
         if (!inBounds(lng, lat)) fail('out_of_bounds', 400);
-        if (!Number.isInteger(zoom) || zoom < 3 || zoom > 20) fail('invalid_input', 400);
+        // 高德 getZoom() 是小数（如 12.75），zoom 只用于吸附半径分档，不做整数硬校验
+        if (!Number.isFinite(zoom) || zoom < 3 || zoom > 20) fail('invalid_input', 400);
         const target = resolveTarget({ lng, lat, zoom, anchors: (await activeAnchors()).map(publicAnchor) });
         if (target.type === 'poi') {
           anchor = await findAnchor(target.anchorId);

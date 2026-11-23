@@ -103,12 +103,18 @@ export function createAmapMap(config = {}) {
 
   // 圆点中心对齐坐标点：AMap 的 anchor:'top-center' 把内容盒顶部中点放在坐标上，
   // 再上移半个圆点（--dot 与 stub 同源，见 styles.css）。
+  // 0×0 外层交给 AMap 以 top-center 落在坐标上；.marker 自身 absolute + translate(-50%,-dot/2)
+  // （styles.css），标签显隐改变宽度时圆心仍钉在坐标，外层的锚点不受内容宽度影响。
   function markerContent(anchor) {
     const el = document.createElement('div');
-    el.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
-    el.dataset.anchorId = anchor.id;
     el.style.position = 'relative';
-    el.style.transform = 'translateY(calc(var(--dot) / -2))';
+    el.style.width = '0';
+    el.style.height = '0';
+    const marker = document.createElement('div');
+    marker.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
+    marker.dataset.anchorId = anchor.id;
+    marker.style.left = '0';
+    marker.style.top = '0';
     const dot = document.createElement('span');
     dot.className = 'dot';
     const glow = document.createElement('span');
@@ -116,8 +122,9 @@ export function createAmapMap(config = {}) {
     dot.appendChild(glow);
     const label = document.createElement('span');
     label.className = 'label';
-    label.textContent = anchor.name;
-    el.append(dot, label);
+    label.textContent = anchor.coordNote ? `${anchor.name} · ${anchor.coordNote}` : anchor.name;
+    marker.append(dot, label);
+    el.appendChild(marker);
     return el;
   }
 
@@ -160,6 +167,11 @@ export function createAmapMap(config = {}) {
       entries.push({ id: anchor.id, label: rect, dot: point });
     }
     const hidden = new Set(planLabels(entries));
+    // AMap 不像 stub 那样把圆点钳进视口：出视口的标签同样只藏标签、保圆点，避免裁切。
+    const width = container.clientWidth, height = container.clientHeight;
+    for (const { id, label: rect } of entries) {
+      if (rect.left < 4 || rect.right > width - 4 || rect.top < 4 || rect.bottom > height - 4) hidden.add(id);
+    }
     for (const anchor of anchors) {
       contents.get(anchor.id)?.querySelector('.label')?.classList.toggle('is-hidden', hidden.has(anchor.id));
     }
@@ -235,6 +247,13 @@ export function createAmapMap(config = {}) {
     map.on('click', handleClick);
     watchTiles();
     renderMarkers();
+    if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
+      window.__mapProbe = {
+        zoom: zoomNow,
+        projectById: id => { const anchor = anchors.find(a => a.id === id); return anchor ? project(anchor) : null; },
+        centers: () => centers(),
+      };
+    }
     await firstPaint.promise;
   }
 
@@ -292,6 +311,7 @@ export function createAmapMap(config = {}) {
       clearMarkers();
       map?.destroy();
       map = null;
+      if (window.__mapProbe) delete window.__mapProbe;
     },
   };
 }
