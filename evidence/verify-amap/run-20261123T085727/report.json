@@ -1,0 +1,315 @@
+{
+  "startedAt": "2026-11-23T08:57:27.773Z",
+  "checks": [
+    {
+      "id": "B1",
+      "name": "圆点对齐 ≤2px（三档缩放）",
+      "pass": true,
+      "detail": [
+        {
+          "zoom": 12.82,
+          "count": 14,
+          "worst": {
+            "id": "a_huangpodong",
+            "dx": -0.01,
+            "dy": -0.01,
+            "d": 0.02
+          }
+        },
+        {
+          "zoom": 14.82,
+          "count": 14,
+          "worst": {
+            "id": "a_free_jumao",
+            "dx": -0.01,
+            "dy": -0.01,
+            "d": 0.02
+          }
+        },
+        {
+          "zoom": 16.82,
+          "count": 14,
+          "worst": {
+            "id": "a_yerengu",
+            "dx": -0.02,
+            "dy": 0,
+            "d": 0.02
+          }
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "picking 吞点击（点 marker 覆盖区仍落点）",
+      "pass": true,
+      "detail": {
+        "confirmVisible": true,
+        "target": "摩星岭（命名景点）",
+        "threadOpen": false
+      }
+    },
+    {
+      "id": "B3-320",
+      "name": "标签避让 320px（0 重叠 0 裁切）",
+      "pass": true,
+      "detail": {
+        "width": 320,
+        "height": 718,
+        "markers": 14,
+        "labelsVisible": 3,
+        "overlaps": [],
+        "clipped": [],
+        "layout": {
+          "topbarHeight": 62,
+          "feedWidth": 0
+        }
+      }
+    },
+    {
+      "id": "B3-390",
+      "name": "标签避让 390px（0 重叠 0 裁切）",
+      "pass": true,
+      "detail": {
+        "width": 390,
+        "height": 713,
+        "markers": 14,
+        "labelsVisible": 0,
+        "overlaps": [],
+        "clipped": [],
+        "layout": {
+          "topbarHeight": 67,
+          "feedWidth": 0
+        }
+      }
+    },
+    {
+      "id": "B3-1280",
+      "name": "标签避让 1280px（0 重叠 0 裁切）",
+      "pass": true,
+      "detail": {
+        "width": 960,
+        "height": 819,
+        "markers": 14,
+        "labelsVisible": 2,
+        "overlaps": [],
+        "clipped": [],
+        "layout": {
+          "topbarHeight": 81,
+          "feedWidth": 320
+        }
+      }
+    },
+    {
+      "id": "B4a",
+      "name": "瓦片级失败阈值（4）实测",
+      "pass": true,
+      "detail": {
+        "errorVisible": false,
+        "errorText": "底图加载失败",
+        "markers": 14,
+        "paused": 1,
+        "failed": 1,
+        "verdict": "向量瓦片经 XHR 不走 <img> error 计数，阈值 4 未触发（纪录，阈值保留）"
+      }
+    },
+    {
+      "id": "B4b",
+      "name": "高德域不可达降级文案",
+      "pass": true,
+      "detail": {
+        "text": "底图加载失败",
+        "markers": 0
+      }
+    },
+    {
+      "id": "B4c",
+      "name": "恢复后标记重建",
+      "pass": true,
+      "detail": {
+        "markers": 14,
+        "errorHidden": true
+      }
+    },
+    {
+      "id": "B5",
+      "name": "map_load_timeout 分支",
+      "pass": true,
+      "detail": {
+        "text": "底图加载超时",
+        "stalled": true
+      }
+    },
+    {
+      "id": "B6a",
+      "name": "冷打开 <3s（自陈）",
+      "pass": true,
+      "detail": {
+        "coldOpenMs": 172,
+        "inPageMarkersReadyMs": 171
+      }
+    },
+    {
+      "id": "B6b",
+      "name": "390 文字卡 + XSS 转义",
+      "pass": true,
+      "detail": {
+        "text": "<img src=x onerror=alert(1)>阶段B转义 & \"引号\"刚刚",
+        "html": "<p class=\"card-text\">&lt;img src=x onerror=alert(1)&gt;阶段B转义 &amp; \"引号\"</p><div class=\"card-meta\"><span>刚刚</span></div>",
+        "imgChildren": 0
+      }
+    },
+    {
+      "id": "B6c",
+      "name": "390 图片卡 + 光晕升级",
+      "pass": true,
+      "detail": {
+        "imageState": {
+          "loaded": true,
+          "src": "/functions/v1/app/image/c_7e7da59c-4315-408f-9dd8-1014eafd07b9",
+          "size": [
+            320,
+            200
+          ]
+        },
+        "heat": "marker poi heat-2"
+      }
+    },
+    {
+      "id": "B6d",
+      "name": "390 自由钉 ≤10m 复用提示",
+      "pass": true,
+      "detail": {
+        "target": "附近已有自由钉「山径橘猫」（约 5 米）",
+        "reuseChecked": "reuse"
+      }
+    },
+    {
+      "id": "B6e",
+      "name": "390 全山最新流",
+      "pass": true,
+      "detail": {
+        "items": 20,
+        "first": "摩星岭阶段B图片卡刚刚"
+      }
+    },
+    {
+      "id": "B6f",
+      "name": "Console 0 页面红字",
+      "pass": true,
+      "detail": {
+        "pageReds": 0,
+        "telemetryReds": 2,
+        "thirdPartyReds": 1,
+        "sample": null
+      }
+    }
+  ],
+  "console": {
+    "pageReds": [],
+    "telemetryReds": [
+      {
+        "text": "FlyDataAuthTask error: INVALID_USER_KEY",
+        "source": "",
+        "at": 1795424301710
+      },
+      {
+        "text": "FlyDataAuthTask error: INVALID_USER_KEY",
+        "source": "",
+        "at": 1795424301858
+      }
+    ],
+    "thirdPartyReds": [
+      {
+        "text": "Uncaught Error: Unimplemented type: 3",
+        "source": "https://webapi.amap.com/maps?v=2.0&key=<redacted>",
+        "frames": [
+          "maps?v=2.0&key=<redacted>",
+          "maps?v=2.0&key=<redacted>",
+          "maps?v=2.0&key=<redacted>",
+          "maps?v=2.0&key=<redacted>",
+          "maps?v=2.0&key=<redacted>",
+          "maps?v=2.0&key=<redacted>"
+        ],
+        "at": 1795424301751
+      }
+    ]
+  },
+  "notes": [
+    "本地示意坐标锚点 2 个（正式联调需为 0）"
+  ],
+  "alignment": [
+    {
+      "zoom": 12.82,
+      "count": 14,
+      "worst": {
+        "id": "a_huangpodong",
+        "dx": -0.01,
+        "dy": -0.01,
+        "d": 0.02
+      }
+    },
+    {
+      "zoom": 14.82,
+      "count": 14,
+      "worst": {
+        "id": "a_free_jumao",
+        "dx": -0.01,
+        "dy": -0.01,
+        "d": 0.02
+      }
+    },
+    {
+      "zoom": 16.82,
+      "count": 14,
+      "worst": {
+        "id": "a_yerengu",
+        "dx": -0.02,
+        "dy": 0,
+        "d": 0.02
+      }
+    }
+  ],
+  "layoutMetrics": {
+    "320": {
+      "width": 320,
+      "height": 718,
+      "markers": 14,
+      "labelsVisible": 3,
+      "overlaps": [],
+      "clipped": [],
+      "layout": {
+        "topbarHeight": 62,
+        "feedWidth": 0
+      }
+    },
+    "390": {
+      "width": 390,
+      "height": 713,
+      "markers": 14,
+      "labelsVisible": 0,
+      "overlaps": [],
+      "clipped": [],
+      "layout": {
+        "topbarHeight": 67,
+        "feedWidth": 0
+      }
+    },
+    "1280": {
+      "width": 960,
+      "height": 819,
+      "markers": 14,
+      "labelsVisible": 2,
+      "overlaps": [],
+      "clipped": [],
+      "layout": {
+        "topbarHeight": 81,
+        "feedWidth": 320
+      }
+    }
+  },
+  "summary": {
+    "total": 15,
+    "failed": [],
+    "coldOpenMs": 172
+  }
+}

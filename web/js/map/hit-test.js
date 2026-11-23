@@ -67,3 +67,37 @@ export function labelPriority(a, b) {
   return (b.cardCount - a.cardCount)
     || ((a.kind === 'poi' ? 0 : 1) - (b.kind === 'poi' ? 0 : 1));
 }
+
+// 卡片避让：两遍贪心——先满布局卡片（卡片间只互避，允许盖住别的圆点），
+// 再给没放上卡片的点放地点胶囊（胶囊仍让开所有可见圆点），都放不下只留圆点。
+// entries 已按优先级排序；card/label 为 null 表示该形态不可用（缩放不够/出视口）。
+export function planCards(entries, { radius = LABEL_CLEARANCE_PX, pad = 2, dotPad = 0 } = {}) {
+  const dots = entries.map(entry => ({ id: entry.id, box: dotBox(entry.dot, radius) }));
+  const cards = new Set();
+  const labels = new Set();
+  const hidden = new Set();
+  const placedCards = [];
+  const left = [];
+  for (const entry of entries) {
+    const fitsCard = entry.card && !placedCards.some(rect => rectsOverlap(entry.card, rect, -pad));
+    if (fitsCard) {
+      cards.add(entry.id);
+      placedCards.push(entry.card);
+    } else {
+      left.push(entry);
+    }
+  }
+  const placed = [...placedCards];
+  for (const entry of left) {
+    const fitsLabel = entry.label
+      && !placed.some(rect => rectsOverlap(entry.label, rect, -pad))
+      && !dots.some(dot => dot.id !== entry.id && rectsOverlap(entry.label, dot.box, dotPad));
+    if (fitsLabel) {
+      labels.add(entry.id);
+      placed.push(entry.label);
+    } else {
+      hidden.add(entry.id);
+    }
+  }
+  return { cards, labels, hidden };
+}

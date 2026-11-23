@@ -1,10 +1,11 @@
 // 高德 JS API v2 适配器：与 stub 同契约。Key 由作者填在 config.js（前端公开值，靠域名白名单防盗用）。
 import { BAIYUN_BOUNDS, clampZoom, ZOOM_MIN, ZOOM_MAX } from '../geo.js';
 import { heatTier } from './stub-map.js';
-import { HIT_RADIUS_PX, labelPriority, planLabels, resolvePointer } from './hit-test.js';
+import { HIT_RADIUS_PX, labelPriority, planCards, resolvePointer } from './hit-test.js';
 
 export const AMAP_VERSION = '2.0';
 const DEFAULT_ZOOM = 14;
+const CARD_MIN_ZOOM = 14;
 const LOAD_TIMEOUT_MS = 12000;
 const RENDER_TIMEOUT_MS = 15000;
 const TILE_ERROR_LIMIT = 4;
@@ -63,6 +64,8 @@ function loadAmap({ key, securityJsCode, timeoutMs = LOAD_TIMEOUT_MS }) {
 export function createAmapMap(config = {}) {
   let AMap, map, container, abort;
   let anchors = [];
+  let previews = new Map();
+  let hitRects = new Map();
   const markers = new Map();
   const contents = new Map();
   let pickCb = null, anchorCb = null, errorCb = null;
@@ -84,27 +87,68 @@ export function createAmapMap(config = {}) {
     for (const anchor of anchors) {
       const point = project(anchor);
       if (!point) continue;
-      list.push({ id: anchor.id, kind: anchor.kind, x: point.x, y: point.y, label: labelRect(anchor, point) });
+      list.push({ id: anchor.id, kind: anchor.kind, x: point.x, y: point.y, label: hitRects.get(anchor.id) ?? null });
     }
     return list;
   }
 
   // 标签在圆点下方：dot 高度 + 2px 间距（与 styles.css 的 flex 间距一致）。
-  function labelRect(anchor, point) {
-    const el = contents.get(anchor.id);
-    const label = el?.querySelector('.label');
-    if (!label || label.classList.contains('is-hidden')) return null;
-    const dotHeight = el.querySelector('.dot')?.offsetHeight || 14;
-    const width = label.offsetWidth, height = label.offsetHeight;
+  function labelRect(point, used) {
+    const width = used.label?.offsetWidth, height = used.label?.offsetHeight;
     if (!width) return null;
-    const top = point.y + dotHeight / 2 + 2;
+    const top = point.y + used.dotHeight / 2 + 2;
     return { left: point.x - width / 2, right: point.x + width / 2, top, bottom: top + height };
+  }
+
+  // 卡片浮在圆点上方 6px，底部中点对准圆心；高度从 DOM 实测。
+  function cardRect(point, used) {
+    const width = used.card?.offsetWidth, height = used.card?.offsetHeight;
+    if (!width || !height) return null;
+    const bottom = point.y - used.dotHeight / 2 - 6;
+    return { left: point.x - width / 2, right: point.x + width / 2, top: bottom - height, bottom };
   }
 
   // 圆点中心对齐坐标点：AMap 的 anchor:'top-center' 把内容盒顶部中点放在坐标上，
   // 再上移半个圆点（--dot 与 stub 同源，见 styles.css）。
   // 0×0 外层交给 AMap 以 top-center 落在坐标上；.marker 自身 absolute + translate(-50%,-dot/2)
   // （styles.css），标签显隐改变宽度时圆心仍钉在坐标，外层的锚点不受内容宽度影响。
+  function mapCard(anchor, preview) {
+    const card = document.createElement('div');
+    card.className = 'map-card';
+    if (preview.imageUrl) {
+      const thumb = document.createElement('img');
+      thumb.className = 'mc-thumb';
+      thumb.src = preview.imageUrl;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      card.appendChild(thumb);
+    }
+    const body = document.createElement('div');
+    body.className = 'mc-body';
+    const text = document.createElement('p');
+    text.className = 'mc-text';
+    text.textContent = preview.text || '一张照片';
+    const foot = document.createElement('p');
+    foot.className = 'mc-foot';
+    const place = document.createElement('span');
+    place.className = 'mc-place';
+    place.textContent = anchor.name;
+    foot.appendChild(place);
+    if (anchor.cardCount > 1) {
+      const count = document.createElement('span');
+      count.className = 'mc-count';
+      count.textContent = `${anchor.cardCount} 条`;
+      foot.appendChild(count);
+    }
+    const go = document.createElement('span');
+    go.className = 'mc-go';
+    go.textContent = '我在这里 ›';
+    foot.appendChild(go);
+    body.append(text, foot);
+    card.appendChild(body);
+    return card;
+  }
+
   function markerContent(anchor) {
     const el = document.createElement('div');
     el.style.position = 'relative';
@@ -115,6 +159,8 @@ export function createAmapMap(config = {}) {
     marker.dataset.anchorId = anchor.id;
     marker.style.left = '0';
     marker.style.top = '0';
+    const preview = previews.get(anchor.id);
+    if (preview) marker.appendChild(mapCard(anchor, preview));
     const dot = document.createElement('span');
     dot.className = 'dot';
     const glow = document.createElement('span');
@@ -154,26 +200,43 @@ export function createAmapMap(config = {}) {
     pickCb?.({ lng: num(lnglat, 'getLng'), lat: num(lnglat, 'getLat') });
   }
 
-  // AMap 没有碰撞 API：用屏幕坐标投影 + 与 stub 同一套占位逻辑（含他人圆点热区）。
-  function layoutLabels() {
+  // AMap 没有碰撞 API：投影到屏幕 + 贪心避让。卡片放不下退地点胶囊，再放不下只留圆点。
+  // 出视口的内容直接不参与，避免被裁成半张卡。
+  function layoutOverlays() {
     if (!map || destroyed) return;
-    for (const anchor of anchors) contents.get(anchor.id)?.querySelector('.label')?.classList.remove('is-hidden');
+    const used = new Map();
+    for (const anchor of anchors) {
+      const el = contents.get(anchor.id);
+      const label = el?.querySelector('.label');
+      const card = el?.querySelector('.map-card');
+      label?.classList.remove('is-hidden');
+      card?.classList.remove('is-hidden');
+      used.set(anchor.id, { label, card, dotHeight: el?.querySelector('.dot')?.offsetHeight || 14 });
+    }
+    const showCards = zoomNow() >= CARD_MIN_ZOOM;
+    const width = container.clientWidth, height = container.clientHeight;
+    const onScreen = rect => rect
+      && rect.left >= 4 && rect.right <= width - 4 && rect.top >= 4 && rect.bottom <= height - 4;
     const entries = [];
     for (const anchor of [...anchors].sort(labelPriority)) {
       const point = project(anchor);
       if (!point) continue;
-      const rect = labelRect(anchor, point);
-      if (!rect) continue;
-      entries.push({ id: anchor.id, label: rect, dot: point });
+      const parts = used.get(anchor.id);
+      const labelBox = onScreen(labelRect(point, parts)) ? labelRect(point, parts) : null;
+      const cardBox = showCards && onScreen(cardRect(point, parts)) ? cardRect(point, parts) : null;
+      entries.push({ id: anchor.id, dot: point, card: cardBox, label: labelBox });
     }
-    const hidden = new Set(planLabels(entries));
-    // AMap 不像 stub 那样把圆点钳进视口：出视口的标签同样只藏标签、保圆点，避免裁切。
-    const width = container.clientWidth, height = container.clientHeight;
-    for (const { id, label: rect } of entries) {
-      if (rect.left < 4 || rect.right > width - 4 || rect.top < 4 || rect.bottom > height - 4) hidden.add(id);
-    }
+    const plan = planCards(entries);
+    hitRects = new Map();
+    const byId = new Map(entries.map(entry => [entry.id, entry]));
     for (const anchor of anchors) {
-      contents.get(anchor.id)?.querySelector('.label')?.classList.toggle('is-hidden', hidden.has(anchor.id));
+      const parts = used.get(anchor.id);
+      const entry = byId.get(anchor.id);
+      const cardOn = plan.cards.has(anchor.id);
+      const labelOn = plan.labels.has(anchor.id);
+      parts.card?.classList.toggle('is-hidden', !cardOn);
+      parts.label?.classList.toggle('is-hidden', !labelOn);
+      hitRects.set(anchor.id, cardOn ? entry.card : labelOn ? entry.label : null);
     }
   }
 
@@ -200,7 +263,7 @@ export function createAmapMap(config = {}) {
       contents.set(anchor.id, content);
       map.add(marker);
     }
-    layoutLabels();
+    layoutOverlays();
   }
 
   function stopWatch() {
@@ -222,7 +285,8 @@ export function createAmapMap(config = {}) {
   // 瓦片级失败：容器内 <img> 报错计数（AMap v2 无瓦片错误事件），外加首屏渲染超时看门狗。
   function watchTiles() {
     container.addEventListener('error', event => {
-      if (!(event.target instanceof HTMLImageElement)) return;
+      // 卡片缩略图也在容器里，只有高德瓦片失败才计入看门狗
+      if (!(event.target instanceof HTMLImageElement) || !/amap\.com/i.test(event.target.src)) return;
       tileErrors += 1;
       if (tileErrors >= TILE_ERROR_LIMIT) fail('tile_load_failed');
     }, { capture: true, signal: abort.signal });
@@ -242,9 +306,9 @@ export function createAmapMap(config = {}) {
       viewMode: '2D',
       zooms: [ZOOM_MIN, ZOOM_MAX],
     });
-    map.on('complete', () => { stopWatch(); layoutLabels(); firstPaint.settle?.resolve(); });
-    map.on('zoomend', layoutLabels);
-    map.on('moveend', layoutLabels);
+    map.on('complete', () => { stopWatch(); layoutOverlays(); firstPaint.settle?.resolve(); });
+    map.on('zoomend', layoutOverlays);
+    map.on('moveend', layoutOverlays);
     map.on('click', handleClick);
     watchTiles();
     renderMarkers();
@@ -267,12 +331,16 @@ export function createAmapMap(config = {}) {
       AMap = await loadAmap({ key: config.amapJsKey, securityJsCode: config.amapSecurityJsCode });
       await mount();
       if (typeof ResizeObserver === 'function') {
-        resizeObserver = new ResizeObserver(() => layoutLabels());
+        resizeObserver = new ResizeObserver(() => layoutOverlays());
         resizeObserver.observe(container);
       }
     },
     setAnchors(list) {
       anchors = Array.isArray(list) ? list : [];
+      renderMarkers();
+    },
+    setPreviews(list) {
+      previews = list instanceof Map ? list : new Map();
       renderMarkers();
     },
     updateAnchor(anchor) {

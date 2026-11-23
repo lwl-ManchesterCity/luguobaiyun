@@ -2,6 +2,7 @@ import { api, friendlyError } from './api.js';
 import { config } from './config.js';
 import { createMapAdapter } from './map/adapter.js';
 import { resolveTarget, distanceMeters } from './geo.js';
+import { latestByAnchor } from './feed-preview.js';
 import { reencodeImage, blobToBase64 } from './image-pipeline.js';
 
 const $ = id => document.getElementById(id);
@@ -60,6 +61,7 @@ async function loadStubAnchorIds() {
 
 async function refreshFeed() {
   state.feed = await api.latest(30);
+  map.setPreviews(latestByAnchor(state.feed));
   const list = $('feed-list');
   list.innerHTML = '';
   $('feed-empty').hidden = state.feed.length > 0;

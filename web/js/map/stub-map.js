@@ -229,6 +229,7 @@ export function createStubMap() {
       labelsDirty = true;
       render();
     },
+    setPreviews() {},
     setAnchors(list) {
       anchors = list;
       layer.innerHTML = '';
