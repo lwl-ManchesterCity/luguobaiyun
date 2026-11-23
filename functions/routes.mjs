@@ -1,5 +1,6 @@
 import { resolveTarget, inBounds } from './geo.mjs';
 import { detectImage, stripMetadata, extensionFor, MAX_IMAGE_BYTES, ALLOWED_IMAGE_TYPES } from './image.mjs';
+import { resetPlan } from './admin.mjs';
 import {
   validateText, validateName, rateLimitVerdict, clientIp, hashIp, constantTimeEqual,
   MAX_BODY_BYTES, DAILY_LIMIT,
@@ -224,6 +225,12 @@ export function application({ db, storage, secrets, BackendError }) {
       return Response.json({ card: publicCard(card), anchor: publicAnchor(refreshed ?? anchor) }, { status: 201 });
     }
 
+    if (path === '/admin/check') {
+      if (method !== 'POST') fail('method_not_allowed', 405);
+      requireAdmin(request);
+      return Response.json({ ok: true });
+    }
+
     if (path === '/admin/delete') {
       if (method !== 'POST') fail('method_not_allowed', 405);
       requireAdmin(request);
@@ -244,22 +251,28 @@ export function application({ db, storage, secrets, BackendError }) {
     if (path === '/admin/reset') {
       if (method !== 'POST') fail('method_not_allowed', 405);
       requireAdmin(request);
-      const victims = rows(await db.from('cards').select('id,image_path').eq('is_sample', false).limit(1000));
-      rows(await db.from('cards').update({ status: 'deleted' }).eq('is_sample', false).select('id'));
-      const freeAnchors = rows(await db.from('anchors').select('id').eq('kind', 'free').limit(1000));
-      rows(await db.from('anchors').update({ status: 'deleted' }).eq('kind', 'free').select('id'));
-      const seeds = rows(await db.from('cards').select('anchor_id').eq('is_sample', true).eq('status', 'active').limit(1000));
-      const counts = new Map();
-      for (const seed of seeds) counts.set(seed.anchor_id, (counts.get(seed.anchor_id) ?? 0) + 1);
-      const pois = rows(await db.from('anchors').select('id').eq('kind', 'poi').limit(1000));
-      for (const poi of pois) {
-        rows(await db.from('anchors').update({ card_count: counts.get(poi.id) ?? 0 }).eq('id', poi.id).select('id'));
+      const victims = rows(await db.from('cards').select('id,image_path')
+        .eq('is_sample', false).eq('status', 'active').limit(1000));
+      rows(await db.from('cards').update({ status: 'deleted' })
+        .eq('is_sample', false).eq('status', 'active').select('id'));
+      const sampleCards = rows(await db.from('cards').select('anchor_id')
+        .eq('is_sample', true).eq('status', 'active').limit(1000));
+      const freeAnchors = rows(await db.from('anchors').select('id,kind')
+        .eq('kind', 'free').eq('status', 'active').limit(1000));
+      const plan = resetPlan({ freeAnchors, sampleCards });
+      for (const id of plan.dropped) {
+        rows(await db.from('anchors').update({ status: 'deleted' }).eq('id', id).select('id'));
+      }
+      const survivors = rows(await db.from('anchors').select('id').eq('status', 'active').limit(1000));
+      for (const anchor of survivors) {
+        rows(await db.from('anchors').update({ card_count: plan.counts[anchor.id] ?? 0 })
+          .eq('id', anchor.id).select('id'));
       }
       const paths = victims.map(v => v.image_path).filter(Boolean);
       for (let i = 0; i < paths.length; i += 1000) {
         try { await storage.remove(paths.slice(i, i + 1000)); } catch { /* 清理尽力而为 */ }
       }
-      return Response.json({ ok: true, deletedCards: victims.length, deletedFreeAnchors: freeAnchors.length });
+      return Response.json({ ok: true, deletedCards: victims.length, deletedFreeAnchors: plan.dropped.length });
     }
 
     if (path === '/admin/seed') {

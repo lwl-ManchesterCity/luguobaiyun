@@ -51,6 +51,10 @@ export const api = {
     headers: { 'content-type': 'application/json', 'x-admin-token': token },
     body: JSON.stringify({ cardId }),
   }),
+  adminCheck: token => requestJson('/admin/check', {
+    method: 'POST',
+    headers: { 'x-admin-token': token },
+  }),
   adminReset: token => requestJson('/admin/reset', {
     method: 'POST',
     headers: { 'x-admin-token': token },

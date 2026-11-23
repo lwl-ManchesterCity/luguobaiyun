@@ -1,0 +1,37 @@
+# 管理面本地实测原始输出（2026-11-23 11:43，本地内存夹具，非云端）
+
+## A4 fail closed：错/缺口令与未配置（HTTP 层）
+8787/functions/v1/app/admin/delete [missing] 403 {"error":"forbidden"}
+8787/functions/v1/app/admin/delete [wrong] 403 {"error":"forbidden"}
+8787/functions/v1/app/admin/check [wrong]  403 {"error":"forbidden"}
+8787/functions/v1/app/admin/reset [missing] 403 {"error":"forbidden"}
+8788/functions/v1/app/admin/check [any]    503 {"error":"service_not_configured"}
+8788/functions/v1/app/admin/delete [any]   503 {"error":"service_not_configured"}
+8788/functions/v1/app/admin/reset [any]    503 {"error":"service_not_configured"}
+8788/functions/v1/app/admin/seed [any]     503 {"error":"service_not_configured"}
+
+## A5 种子注入幂等（空库 8789，scripts/seed.mjs --allow-stub 连续两次）
+-- 第一次 --
+200 {"ok":true,"anchorsInserted":14,"cardsInserted":18}
+-- 第二次 --
+200 {"ok":true,"anchorsInserted":0,"cardsInserted":0}
+-- 注入后状态 --
+anchors 14 (poi 12 , free 2 ) cardCount 合计 18
+feed 18 （isSample 18 ）
+
+## A2/A3 重置后接口核对（8787）
+anchors 14
+  a_moxingling poi 3 摩星岭
+  a_mingzhulou poi 2 明珠楼
+  a_shandingguangchang poi 2 山顶广场
+  a_yerengu poi 1 野人谷
+  a_longhugang poi 1 龙虎岗
+  a_guangzhoubeilin poi 1 广州碑林
+  a_huangpodong poi 2 黄婆洞水库
+  a_yunluo poi 1 云萝植物园
+  a_main_entrance poi 1 白云山风景名胜区
+  a_mingquanju poi 0 鸣泉居
+  a_wulonggu poi 0 五龙谷
+  a_jingtaikeng poi 1 景泰坑
+  a_free_jumao free 2 山径橘猫
+  a_free_tingzi free 1 半山亭子

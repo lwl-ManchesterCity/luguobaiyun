@@ -1,0 +1,415 @@
+# node --test tests/*.test.mjs —— P2-D3 阶段 A（管理面）复跑（2026-11-23 11:44）
+# Node v22.22.2
+
+TAP version 13
+# Subtest: resetPlan：带种子的自由钉保留，无种子的丢弃，计数按锚点归并
+ok 1 - resetPlan：带种子的自由钉保留，无种子的丢弃，计数按锚点归并
+  ---
+  duration_ms: 1.359
+  type: 'test'
+  ...
+# Subtest: resetPlan：空输入与缺字段的卡不炸、不误留
+ok 2 - resetPlan：空输入与缺字段的卡不炸、不误留
+  ---
+  duration_ms: 0.169958
+  type: 'test'
+  ...
+# Subtest: admin/check：正确口令 200，错/缺口令 403，方法错 405
+ok 3 - admin/check：正确口令 200，错/缺口令 403，方法错 405
+  ---
+  duration_ms: 13.315708
+  type: 'test'
+  ...
+# Subtest: 未配置 ADMIN_TOKEN：四个管理端点一律 503 且不泄露细节
+ok 4 - 未配置 ADMIN_TOKEN：四个管理端点一律 503 且不泄露细节
+  ---
+  duration_ms: 0.977708
+  type: 'test'
+  ...
+# Subtest: 错口令删除：403 且无副作用（卡仍公开可见、计数不变）
+ok 5 - 错口令删除：403 且无副作用（卡仍公开可见、计数不变）
+  ---
+  duration_ms: 6.554917
+  type: 'test'
+  ...
+# Subtest: 软删除语义：行保留 deleted、公开查询与图片路由都不再返回
+ok 6 - 软删除语义：行保留 deleted、公开查询与图片路由都不再返回
+  ---
+  duration_ms: 1.846
+  type: 'test'
+  ...
+# Subtest: 重置：保留带种子的自由钉与 POI 种子，清游客卡与新钉，计数回到种子数
+ok 7 - 重置：保留带种子的自由钉与 POI 种子，清游客卡与新钉，计数回到种子数
+  ---
+  duration_ms: 1.499042
+  type: 'test'
+  ...
+# Subtest: 重置计数只算活着的游客卡，重复重置归零（幂等）
+ok 8 - 重置计数只算活着的游客卡，重复重置归零（幂等）
+  ---
+  duration_ms: 1.333916
+  type: 'test'
+  ...
+# Subtest: 种子注入幂等：真实种子两次调用结果一致，计数不翻倍
+ok 9 - 种子注入幂等：真实种子两次调用结果一致，计数不翻倍
+  ---
+  duration_ms: 5.521125
+  type: 'test'
+  ...
+# Subtest: haversine：已知距离近似正确
+ok 10 - haversine：已知距离近似正确
+  ---
+  duration_ms: 0.346958
+  type: 'test'
+  ...
+# Subtest: 吸附半径随缩放分档
+ok 11 - 吸附半径随缩放分档
+  ---
+  duration_ms: 0.310208
+  type: 'test'
+  ...
+# Subtest: 点选吸附：zoom16 时 30m 内吸附到 POI
+ok 12 - 点选吸附：zoom16 时 30m 内吸附到 POI
+  ---
+  duration_ms: 0.27425
+  type: 'test'
+  ...
+# Subtest: 点选吸附：同一位置 zoom13 半径 120m 仍吸附，超出则自由钉
+ok 13 - 点选吸附：同一位置 zoom13 半径 120m 仍吸附，超出则自由钉
+  ---
+  duration_ms: 1.137
+  type: 'test'
+  ...
+# Subtest: 自由钉 10m 内提示复用，之外新建
+ok 14 - 自由钉 10m 内提示复用，之外新建
+  ---
+  duration_ms: 0.178292
+  type: 'test'
+  ...
+# Subtest: 多 POI 取最近
+ok 15 - 多 POI 取最近
+  ---
+  duration_ms: 0.114167
+  type: 'test'
+  ...
+# Subtest: 边界：只接受白云山范围
+ok 16 - 边界：只接受白云山范围
+  ---
+  duration_ms: 0.049667
+  type: 'test'
+  ...
+# Subtest: 文本：500 字通过，501 字拒收（按码点计数）
+ok 17 - 文本：500 字通过，501 字拒收（按码点计数）
+  ---
+  duration_ms: 1.890709
+  type: 'test'
+  ...
+# Subtest: 文本：空白归一为空，非字符串拒收
+ok 18 - 文本：空白归一为空，非字符串拒收
+  ---
+  duration_ms: 0.14
+  type: 'test'
+  ...
+# Subtest: 文本：关键词命中拒发
+ok 19 - 文本：关键词命中拒发
+  ---
+  duration_ms: 0.053
+  type: 'test'
+  ...
+# Subtest: 自由钉命名：≤12 字，关键词同样过滤
+ok 20 - 自由钉命名：≤12 字，关键词同样过滤
+  ---
+  duration_ms: 0.067459
+  type: 'test'
+  ...
+# Subtest: 限频：每小时 ≤5 卡
+ok 21 - 限频：每小时 ≤5 卡
+  ---
+  duration_ms: 1.081333
+  type: 'test'
+  ...
+# Subtest: 限频：每小时窗口外的卡不计入
+ok 22 - 限频：每小时窗口外的卡不计入
+  ---
+  duration_ms: 0.184334
+  type: 'test'
+  ...
+# Subtest: 限频：每天 ≤20 卡
+ok 23 - 限频：每天 ≤20 卡
+  ---
+  duration_ms: 0.17175
+  type: 'test'
+  ...
+# Subtest: ipHash：稳定 SHA-256，不同 IP 不同哈希
+ok 24 - ipHash：稳定 SHA-256，不同 IP 不同哈希
+  ---
+  duration_ms: 5.034042
+  type: 'test'
+  ...
+# Subtest: clientIp：取 x-forwarded-for 首段，缺失回退 unknown
+ok 25 - clientIp：取 x-forwarded-for 首段，缺失回退 unknown
+  ---
+  duration_ms: 11.2735
+  type: 'test'
+  ...
+# Subtest: constantTimeEqual：长度不同/内容不同均 false
+ok 26 - constantTimeEqual：长度不同/内容不同均 false
+  ---
+  duration_ms: 0.327959
+  type: 'test'
+  ...
+# Subtest: D9 重叠：两圆心相距 15px，点下方圆心必须命中下方
+ok 27 - D9 重叠：两圆心相距 15px，点下方圆心必须命中下方
+  ---
+  duration_ms: 1.184625
+  type: 'test'
+  ...
+# Subtest: D9 重叠：点偏心靠下方仍取最近圆心
+ok 28 - D9 重叠：点偏心靠下方仍取最近圆心
+  ---
+  duration_ms: 0.192792
+  type: 'test'
+  ...
+# Subtest: 热区：半径内命中、半径外返回 null
+ok 29 - 热区：半径内命中、半径外返回 null
+  ---
+  duration_ms: 0.608125
+  type: 'test'
+  ...
+# Subtest: 热区外：resolvePointer 返回落点，不误开线程
+ok 30 - 热区外：resolvePointer 返回落点，不误开线程
+  ---
+  duration_ms: 0.075167
+  type: 'test'
+  ...
+# Subtest: 标签命中：标签矩形内即使超出热区也算点这个钉
+ok 31 - 标签命中：标签矩形内即使超出热区也算点这个钉
+  ---
+  duration_ms: 0.115667
+  type: 'test'
+  ...
+# Subtest: 标签命中：标签在两钉之间仍按最近圆心取，不抢邻钉圆心
+ok 32 - 标签命中：标签在两钉之间仍按最近圆心取，不抢邻钉圆心
+  ---
+  duration_ms: 0.049125
+  type: 'test'
+  ...
+# Subtest: 落钉模式：即使正落在圆心也按坐标落点
+ok 33 - 落钉模式：即使正落在圆心也按坐标落点
+  ---
+  duration_ms: 0.094916
+  type: 'test'
+  ...
+# Subtest: 同距：POI 优先于自由钉，结果稳定
+ok 34 - 同距：POI 优先于自由钉，结果稳定
+  ---
+  duration_ms: 12.61925
+  type: 'test'
+  ...
+# Subtest: 非法坐标不参与命中
+ok 35 - 非法坐标不参与命中
+  ---
+  duration_ms: 0.303291
+  type: 'test'
+  ...
+# Subtest: dotBox 用与点击一致的热区半径
+ok 36 - dotBox 用与点击一致的热区半径
+  ---
+  duration_ms: 0.307458
+  type: 'test'
+  ...
+# Subtest: 标签避让用可见圆点半径，不把触控热区当禁区
+ok 37 - 标签避让用可见圆点半径，不把触控热区当禁区
+  ---
+  duration_ms: 0.190041
+  type: 'test'
+  ...
+# Subtest: 标签避让：压住别人圆点热区就隐藏，只压自己不算
+ok 38 - 标签避让：压住别人圆点热区就隐藏，只压自己不算
+  ---
+  duration_ms: 0.061042
+  type: 'test'
+  ...
+# Subtest: 标签避让：优先级高的先占位，后来的让路
+ok 39 - 标签避让：优先级高的先占位，后来的让路
+  ---
+  duration_ms: 0.144375
+  type: 'test'
+  ...
+# Subtest: 缩放夹取：stub 与 amap 共用同一档
+ok 40 - 缩放夹取：stub 与 amap 共用同一档
+  ---
+  duration_ms: 0.032041
+  type: 'test'
+  ...
+# Subtest: amap fitBounds：按 POI 集合取包围盒，无 POI 退回白云山范围
+ok 41 - amap fitBounds：按 POI 集合取包围盒，无 POI 退回白云山范围
+  ---
+  duration_ms: 0.085875
+  type: 'test'
+  ...
+# Subtest: 适配器契约：stub 与 amap 暴露同一组方法
+ok 42 - 适配器契约：stub 与 amap 暴露同一组方法
+  ---
+  duration_ms: 0.129959
+  type: 'test'
+  ...
+# Subtest: amap 适配器：无 Key 时 init 直接失败，不触网
+ok 43 - amap 适配器：无 Key 时 init 直接失败，不触网
+  ---
+  duration_ms: 0.6385
+  type: 'test'
+  ...
+# Subtest: amap 加载：脚本地址带 v2.0 与 key，securityJsCode 注入作用域
+ok 44 - amap 加载：脚本地址带 v2.0 与 key，securityJsCode 注入作用域
+  ---
+  duration_ms: 0.528
+  type: 'test'
+  ...
+# Subtest: JPEG：识别魔数与尺寸
+ok 45 - JPEG：识别魔数与尺寸
+  ---
+  duration_ms: 0.501208
+  type: 'test'
+  ...
+# Subtest: JPEG：带 GPS EXIF 的图剥除后无 EXIF/GPS 字节
+ok 46 - JPEG：带 GPS EXIF 的图剥除后无 EXIF/GPS 字节
+  ---
+  duration_ms: 1.563042
+  type: 'test'
+  ...
+# Subtest: PNG：eXIf 与 tEXt 剥除，关键块与 CRC 保留
+ok 47 - PNG：eXIf 与 tEXt 剥除，关键块与 CRC 保留
+  ---
+  duration_ms: 1.178417
+  type: 'test'
+  ...
+# Subtest: WebP：EXIF/XMP 块剥除，VP8X 标志位清零，RIFF 长度一致
+ok 48 - WebP：EXIF/XMP 块剥除，VP8X 标志位清零，RIFF 长度一致
+  ---
+  duration_ms: 0.549833
+  type: 'test'
+  ...
+# Subtest: 非法类型拒收：GIF/文本/空字节
+ok 49 - 非法类型拒收：GIF/文本/空字节
+  ---
+  duration_ms: 0.088542
+  type: 'test'
+  ...
+# Subtest: 超大尺寸拒收
+ok 50 - 超大尺寸拒收
+  ---
+  duration_ms: 0.067417
+  type: 'test'
+  ...
+# Subtest: 无 Key：stub 模式返回 key_required，不触网
+ok 51 - 无 Key：stub 模式返回 key_required，不触网
+  ---
+  duration_ms: 1.212167
+  type: 'test'
+  ...
+# Subtest: 契约：请求打到高德 place/text，参数齐全，坐标 GCJ-02 原样透传
+ok 52 - 契约：请求打到高德 place/text，参数齐全，坐标 GCJ-02 原样透传
+  ---
+  duration_ms: 13.695792
+  type: 'test'
+  ...
+# Subtest: 契约：API 报错/无结果/坏坐标分别归类
+ok 53 - 契约：API 报错/无结果/坏坐标分别归类
+  ---
+  duration_ms: 0.596875
+  type: 'test'
+  ...
+# Subtest: health 与空锚点列表
+ok 54 - health 与空锚点列表
+  ---
+  duration_ms: 11.366125
+  type: 'test'
+  ...
+# Subtest: 发布文字卡：创建自由钉 + 卡，响应不含 ipHash
+ok 55 - 发布文字卡：创建自由钉 + 卡，响应不含 ipHash
+  ---
+  duration_ms: 4.400334
+  type: 'test'
+  ...
+# Subtest: 发布到已有锚点：anchorId 复用，不新建
+ok 56 - 发布到已有锚点：anchorId 复用，不新建
+  ---
+  duration_ms: 1.49
+  type: 'test'
+  ...
+# Subtest: 服务端吸附：近 POI 吸附，远则自由钉
+ok 57 - 服务端吸附：近 POI 吸附，远则自由钉
+  ---
+  duration_ms: 1.205459
+  type: 'test'
+  ...
+# Subtest: 护栏：越界/关键词/超长/空内容/非法命名拒收
+ok 58 - 护栏：越界/关键词/超长/空内容/非法命名拒收
+  ---
+  duration_ms: 1.133833
+  type: 'test'
+  ...
+# Subtest: 限频：同 IP 第 6 卡/小时被拒，换 IP 放行
+ok 59 - 限频：同 IP 第 6 卡/小时被拒，换 IP 放行
+  ---
+  duration_ms: 3.386
+  type: 'test'
+  ...
+# Subtest: 限频：日窗口 20 卡拒收
+ok 60 - 限频：日窗口 20 卡拒收
+  ---
+  duration_ms: 0.536042
+  type: 'test'
+  ...
+# Subtest: 图片卡：带 GPS EXIF 上传 → 存储对象无 EXIF，公开图片接口同样无 EXIF
+ok 61 - 图片卡：带 GPS EXIF 上传 → 存储对象无 EXIF，公开图片接口同样无 EXIF
+  ---
+  duration_ms: 1.525125
+  type: 'test'
+  ...
+# Subtest: 图片卡：PNG 带 eXIf 同样剥除；纯图卡 kind=image
+ok 62 - 图片卡：PNG 带 eXIf 同样剥除；纯图卡 kind=image
+  ---
+  duration_ms: 0.892166
+  type: 'test'
+  ...
+# Subtest: 图片护栏：非法类型/坏 base64 拒收
+ok 63 - 图片护栏：非法类型/坏 base64 拒收
+  ---
+  duration_ms: 0.535458
+  type: 'test'
+  ...
+# Subtest: 管理删除：无 Token/错 Token 拒，正确 Token 软删并减计数
+ok 64 - 管理删除：无 Token/错 Token 拒，正确 Token 软删并减计数
+  ---
+  duration_ms: 0.734584
+  type: 'test'
+  ...
+# Subtest: 管理重置：清 cards 与自由钉，保留 POI 与种子
+ok 65 - 管理重置：清 cards 与自由钉，保留 POI 与种子
+  ---
+  duration_ms: 0.99325
+  type: 'test'
+  ...
+# Subtest: 种子注入：admin/seed 走同一护栏管线，isSample 强制 true，幂等
+ok 66 - 种子注入：admin/seed 走同一护栏管线，isSample 强制 true，幂等
+  ---
+  duration_ms: 0.454042
+  type: 'test'
+  ...
+# Subtest: 路由边界：缺参数 400、未知路径 404、错误方法 405
+ok 67 - 路由边界：缺参数 400、未知路径 404、错误方法 405
+  ---
+  duration_ms: 0.244291
+  type: 'test'
+  ...
+1..67
+# tests 67
+# suites 0
+# pass 67
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 107.381583

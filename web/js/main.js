@@ -114,7 +114,7 @@ function cardElement(card) {
         toast('已删除');
         await Promise.all([refreshAnchors(), refreshFeed()]);
         if (state.openAnchorId) openThread(state.openAnchorId);
-      } catch (error) { toast(friendlyError(error.code)); }
+      } catch (error) { handleAdminError(error.code); }
     });
     meta.appendChild(del);
   }
@@ -270,8 +270,10 @@ function showMapLoading() {
 async function boot() {
   if (['127.0.0.1', 'localhost'].includes(location.hostname)) $('local-chip').hidden = false;
   if (new URLSearchParams(location.search).get('admin') === '1') {
+    document.body.classList.add('is-admin');
     $('admin-btn').hidden = false;
     if (state.adminToken) $('admin-btn').textContent = '管理中';
+    syncAdmin();
   }
   try {
     await map.init($('map-container'));
@@ -288,6 +290,52 @@ async function boot() {
   } catch (error) {
     toast(friendlyError(error.code));
   }
+}
+
+function dropAdmin() {
+  state.adminToken = null;
+  sessionStorage.removeItem('luguo-admin');
+  $('admin-btn').textContent = '管理';
+}
+
+function handleAdminError(code) {
+  if (code === 'forbidden' || code === 'service_not_configured') dropAdmin();
+  toast(friendlyError(code));
+}
+
+async function enterAdmin() {
+  const token = prompt('管理口令（Sites Secret ADMIN_TOKEN）');
+  if (!token) return;
+  try {
+    await api.adminCheck(token);
+  } catch (error) {
+    dropAdmin();
+    toast(friendlyError(error.code));
+    return;
+  }
+  state.adminToken = token;
+  sessionStorage.setItem('luguo-admin', token);
+  $('admin-btn').textContent = '管理中';
+  toast('管理模式已开启');
+  if (state.openAnchorId) openThread(state.openAnchorId);
+}
+
+async function resetAll() {
+  if (!confirm('一键重置？将清除游客卡与新自由钉，保留景点与示例种子。')) return;
+  try {
+    const result = await api.adminReset(state.adminToken);
+    toast(`已重置：${result.deletedCards} 条卡、${result.deletedFreeAnchors} 个自由钉`);
+    closeThread();
+    await Promise.all([refreshAnchors(), refreshFeed()]);
+  } catch (error) {
+    handleAdminError(error.code);
+  }
+}
+
+async function syncAdmin() {
+  if (!state.adminToken) return;
+  try { await api.adminCheck(state.adminToken); }
+  catch { dropAdmin(); }
 }
 
 $('publish-btn').addEventListener('click', startPick);
@@ -353,25 +401,9 @@ $('feed-toggle').addEventListener('click', () => {
   if (open) refreshFeed().catch(() => {});
 });
 $('feed-close').addEventListener('click', () => $('feed-panel').classList.remove('open'));
-$('admin-btn').addEventListener('click', async () => {
-  if (!state.adminToken) {
-    const token = prompt('管理口令（Sites Secret ADMIN_TOKEN）');
-    if (!token) return;
-    state.adminToken = token;
-    sessionStorage.setItem('luguo-admin', token);
-    $('admin-btn').textContent = '管理中';
-    toast('管理模式已开启');
-    if (state.openAnchorId) openThread(state.openAnchorId);
-    return;
-  }
-  if (confirm('一键重置？将清除游客卡与自由钉，保留景点与示例种子。')) {
-    try {
-      const result = await api.adminReset(state.adminToken);
-      toast(`已重置：${result.deletedCards} 条卡、${result.deletedFreeAnchors} 个自由钉`);
-      closeThread();
-      await Promise.all([refreshAnchors(), refreshFeed()]);
-    } catch (error) { toast(friendlyError(error.code)); }
-  }
+$('admin-btn').addEventListener('click', () => {
+  if (!state.adminToken) enterAdmin();
+  else resetAll();
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;

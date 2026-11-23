@@ -65,11 +65,12 @@ export function createMemoryStorage() {
   };
 }
 
-export function createMemoryRuntime({ seed = null } = {}) {
+export function createMemoryRuntime({ seed = null, adminToken = 'dev-fixture-token-not-real' } = {}) {
   const tables = { anchors: [], cards: [] };
   const db = createMemoryDb(tables);
   const storage = createMemoryStorage();
-  const secrets = new Map([['ADMIN_TOKEN', 'dev-fixture-token-not-real']]);
+  const secrets = new Map();
+  if (adminToken) secrets.set('ADMIN_TOKEN', adminToken);
   if (seed) {
     for (const anchor of seed.anchors ?? []) tables.anchors.push({ ...anchor });
     for (const card of seed.cards ?? []) tables.cards.push({ ...card });
