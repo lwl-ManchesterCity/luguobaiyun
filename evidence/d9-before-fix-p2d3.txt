@@ -1,0 +1,153 @@
+{
+ "viewports": {
+  "320": {
+   "target": {
+    "name": "摩星岭",
+    "x": 148,
+    "y": 256.9
+   },
+   "neighbours": [
+    {
+     "name": "无名角落 #4",
+     "dx": 1.6,
+     "dy": -10,
+     "dist": 10.2
+    },
+    {
+     "name": "实测角落",
+     "dx": -16,
+     "dy": -25.3,
+     "dist": 29.9
+    },
+    {
+     "name": "龙虎岗",
+     "dx": 44,
+     "dy": -21.7,
+     "dist": 49
+    },
+    {
+     "name": "明珠楼",
+     "dx": -32,
+     "dy": -50.6,
+     "dist": 59.9
+    }
+   ],
+   "clicked": {
+    "drawerOpen": true,
+    "title": "无名角落 #4",
+    "meta": "自由钉 · 1 条记忆"
+   },
+   "neighbourClicks": [
+    {
+     "clicked": "无名角落 #4",
+     "expect": "无名角落 #4",
+     "got": {
+      "open": true,
+      "title": "无名角落 #4"
+     }
+    },
+    {
+     "clicked": "实测角落",
+     "expect": "实测角落",
+     "got": {
+      "open": true,
+      "title": "实测角落"
+     }
+    },
+    {
+     "clicked": "龙虎岗",
+     "expect": "龙虎岗",
+     "got": {
+      "open": true,
+      "title": "龙虎岗"
+     }
+    },
+    {
+     "clicked": "明珠楼",
+     "expect": "明珠楼",
+     "got": {
+      "open": true,
+      "title": "明珠楼"
+     }
+    }
+   ],
+   "consoleErrors": []
+  },
+  "390": {
+   "target": {
+    "name": "摩星岭",
+    "x": 180.4,
+    "y": 366.3
+   },
+   "neighbours": [
+    {
+     "name": "无名角落 #4",
+     "dx": 1.9,
+     "dy": -15.4,
+     "dist": 15.6
+    },
+    {
+     "name": "实测角落",
+     "dx": -19.5,
+     "dy": -38.8,
+     "dist": 43.4
+    }
+   ],
+   "clicked": {
+    "drawerOpen": true,
+    "title": "无名角落 #4",
+    "meta": "自由钉 · 1 条记忆"
+   },
+   "neighbourClicks": [
+    {
+     "clicked": "无名角落 #4",
+     "expect": "无名角落 #4",
+     "got": {
+      "open": true,
+      "title": "无名角落 #4"
+     }
+    },
+    {
+     "clicked": "实测角落",
+     "expect": "实测角落",
+     "got": {
+      "open": true,
+      "title": "实测角落"
+     }
+    }
+   ],
+   "consoleErrors": []
+  },
+  "1280": {
+   "target": {
+    "name": "摩星岭",
+    "x": 444,
+    "y": 358
+   },
+   "neighbours": [
+    {
+     "name": "无名角落 #4",
+     "dx": 4.8,
+     "dy": -14.3,
+     "dist": 15.1
+    }
+   ],
+   "clicked": {
+    "drawerOpen": true,
+    "title": "无名角落 #4",
+    "meta": "自由钉 · 1 条记忆"
+   },
+   "neighbourClicks": [
+    {
+     "clicked": "无名角落 #4",
+     "expect": "无名角落 #4",
+     "got": {
+      "open": true,
+      "title": "无名角落 #4"
+     }
+    }
+   ],
+   "consoleErrors": []
+  }
+ }
+}

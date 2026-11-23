@@ -5,7 +5,7 @@ import { resolveTarget, distanceMeters } from './geo.js';
 import { reencodeImage, blobToBase64 } from './image-pipeline.js';
 
 const $ = id => document.getElementById(id);
-const map = createMapAdapter();
+let map = createMapAdapter();
 const state = {
   anchors: [],
   feed: [],
@@ -248,6 +248,25 @@ async function submitCard() {
   }
 }
 
+const MAP_ERROR_TEXT = {
+  amap_key_required: '底图未配置 Key',
+  map_load_timeout: '底图加载超时',
+  map_load_failed: '底图加载失败',
+  tile_load_failed: '底图瓦片加载失败',
+  map_render_timeout: '底图渲染超时',
+};
+
+function showMapError(code) {
+  $('map-error-text').textContent = MAP_ERROR_TEXT[code] ?? '底图加载失败';
+  $('map-error').hidden = false;
+}
+
+// 重试期间保持遮罩（否则地图区会先白屏 15 秒才报错）
+function showMapLoading() {
+  $('map-error-text').textContent = '正在重新加载底图…';
+  $('map-error').hidden = false;
+}
+
 async function boot() {
   if (['127.0.0.1', 'localhost'].includes(location.hostname)) $('local-chip').hidden = false;
   if (new URLSearchParams(location.search).get('admin') === '1') {
@@ -256,10 +275,12 @@ async function boot() {
   }
   try {
     await map.init($('map-container'));
-  } catch {
-    $('map-error').hidden = false;
+  } catch (error) {
+    showMapError(error?.message);
     return;
   }
+  $('map-error').hidden = true;
+  map.onError(code => showMapError(code));
   map.onPick(pick => { if (state.picking) { stopPick(); showConfirm(pick); } });
   map.onAnchorClick(id => { if (!state.picking) openThread(id); });
   try {
@@ -274,7 +295,12 @@ $('pick-cancel').addEventListener('click', stopPick);
 $('zoom-in').addEventListener('click', () => map.zoomBy(1));
 $('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 $('zoom-fit').addEventListener('click', () => map.fitBounds());
-$('map-retry').addEventListener('click', () => { $('map-error').hidden = true; boot(); });
+$('map-retry').addEventListener('click', async () => {
+  showMapLoading();
+  map.destroy?.();
+  map = createMapAdapter();
+  await boot();
+});
 $('thread-close').addEventListener('click', closeThread);
 $('drawer-backdrop').addEventListener('click', closeThread);
 $('thread-publish').addEventListener('click', () => {

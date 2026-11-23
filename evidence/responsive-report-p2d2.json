@@ -1,0 +1,261 @@
+{
+  "320": {
+    "home": {
+      "viewport": "320x568",
+      "docScrollW": 320,
+      "horizontalOverflow": false,
+      "topbar": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 61.8
+      },
+      "map": {
+        "x": 0,
+        "y": 61.8,
+        "w": 320,
+        "h": 506.2
+      },
+      "feed": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "mode": "overlay",
+        "visible": false,
+        "items": 18
+      },
+      "feedToggleVisible": true,
+      "markers": 14,
+      "markersHiddenOffscreen": 0,
+      "labelsShown": 8,
+      "labelOverlaps": [],
+      "clippedMarkers": [],
+      "fontBase": "16px"
+    },
+    "drawer": {
+      "open": true,
+      "w": 320,
+      "h": 568,
+      "title": "摩星岭",
+      "cards": 3,
+      "listScrollable": false,
+      "publishBtnBottom": 568,
+      "viewportH": 568
+    },
+    "sheet": {
+      "w": 320,
+      "y": 142.1,
+      "h": 425.9,
+      "bottomGap": 0,
+      "scrollable": false,
+      "submitReachable": true
+    },
+    "hint": {
+      "w": 266,
+      "h": 54.8,
+      "insideViewport": true
+    },
+    "modal": {
+      "open": true,
+      "target": "摩星岭（命名景点）",
+      "card": {
+        "x": 16,
+        "y": 190.6,
+        "w": 288,
+        "h": 186.8
+      },
+      "insideViewport": true
+    },
+    "feed": {
+      "mode": "overlay",
+      "w": 294.4,
+      "rightGap": 0,
+      "h": 568,
+      "items": 18,
+      "closeVisible": true
+    },
+    "consoleErrors": []
+  },
+  "390": {
+    "home": {
+      "viewport": "390x844",
+      "docScrollW": 390,
+      "horizontalOverflow": false,
+      "topbar": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 66.6
+      },
+      "map": {
+        "x": 0,
+        "y": 66.6,
+        "w": 390,
+        "h": 777.4
+      },
+      "feed": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "mode": "overlay",
+        "visible": false,
+        "items": 18
+      },
+      "feedToggleVisible": true,
+      "markers": 14,
+      "markersHiddenOffscreen": 0,
+      "labelsShown": 11,
+      "labelOverlaps": [],
+      "clippedMarkers": [],
+      "fontBase": "16px"
+    },
+    "drawer": {
+      "open": true,
+      "w": 390,
+      "h": 844,
+      "title": "摩星岭",
+      "cards": 3,
+      "listScrollable": false,
+      "publishBtnBottom": 844,
+      "viewportH": 844
+    },
+    "sheet": {
+      "w": 390,
+      "y": 436.3,
+      "h": 407.7,
+      "bottomGap": 0,
+      "scrollable": false,
+      "submitReachable": true
+    },
+    "hint": {
+      "w": 272,
+      "h": 56.4,
+      "insideViewport": true
+    },
+    "modal": {
+      "open": true,
+      "target": "摩星岭（命名景点）",
+      "card": {
+        "x": 16,
+        "y": 327.8,
+        "w": 358,
+        "h": 188.4
+      },
+      "insideViewport": true
+    },
+    "feed": {
+      "mode": "overlay",
+      "w": 340,
+      "rightGap": 0,
+      "h": 844,
+      "items": 18,
+      "closeVisible": true
+    },
+    "consoleErrors": []
+  },
+  "1280": {
+    "home": {
+      "viewport": "1280x800",
+      "docScrollW": 1280,
+      "horizontalOverflow": false,
+      "topbar": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 80.7
+      },
+      "map": {
+        "x": 0,
+        "y": 80.7,
+        "w": 960,
+        "h": 719.3
+      },
+      "feed": {
+        "x": 960,
+        "y": 80.7,
+        "w": 320,
+        "h": 719.3,
+        "mode": "persistent",
+        "visible": true,
+        "items": 18
+      },
+      "feedToggleVisible": false,
+      "markers": 14,
+      "markersHiddenOffscreen": 0,
+      "labelsShown": 12,
+      "labelOverlaps": [],
+      "clippedMarkers": [],
+      "fontBase": "16px"
+    },
+    "drawer": {
+      "open": true,
+      "w": 440,
+      "h": 800,
+      "title": "摩星岭",
+      "cards": 3,
+      "listScrollable": false,
+      "publishBtnBottom": 800,
+      "viewportH": 800
+    },
+    "sheet": {
+      "w": 1280,
+      "y": 363.1,
+      "h": 436.9,
+      "bottomGap": 0,
+      "scrollable": false,
+      "submitReachable": true
+    },
+    "hint": {
+      "w": 288,
+      "h": 61.6,
+      "insideViewport": true
+    },
+    "modal": {
+      "open": true,
+      "target": "摩星岭（命名景点）",
+      "card": {
+        "x": 430,
+        "y": 291.2,
+        "w": 420,
+        "h": 217.6
+      },
+      "insideViewport": true
+    },
+    "feed": {
+      "mode": "persistent",
+      "w": 320,
+      "h": 719.3,
+      "items": 18
+    },
+    "consoleErrors": []
+  },
+  "flow390": {
+    "glowBefore": "marker poi heat-1",
+    "confirmText": "摩星岭（命名景点）",
+    "textCard": {
+      "toast": "已留在山上",
+      "drawerOpen": true,
+      "threadTitle": "摩星岭",
+      "firstCard": "390 分辨率实测：山风从北坡上来，云在脚下走。",
+      "cards": 4,
+      "glow": "marker poi heat-2",
+      "feedFirst": "390 分辨率实测：山风从北坡上来，云在脚下走。"
+    },
+    "freeTarget": "新自由钉",
+    "previewOk": true,
+    "imageCard": {
+      "cards": 1,
+      "threadTitle": "实测角落",
+      "imgSrc": "/functions/v1/app/image/c_cc811ea6-f5d6-4de3-a81d-f10ac58c5da4",
+      "imgLoaded": true,
+      "toast": "已留在山上"
+    },
+    "escaped": {
+      "text": "<img src=x onerror=alert(1)>转义 & \"引号\"",
+      "childImgs": 0
+    },
+    "consoleErrors": []
+  }
+}

@@ -1,0 +1,8 @@
+[
+  'pointerdown target=dot',
+  'MARKER pointerdown',
+  'mousedown target=dot',
+  'pointerup target=map-container',
+  'mouseup target=map-container',
+  'click target=map-container'
+]

@@ -1,4 +1,5 @@
-import { BAIYUN_BOUNDS } from '../geo.js';
+import { BAIYUN_BOUNDS, clampZoom } from '../geo.js';
+import { HIT_RADIUS_PX, labelPriority, planLabels, resolvePointer } from './hit-test.js';
 
 const W = 1000, H = 750;
 const worldX = lng => (lng - BAIYUN_BOUNDS.minLng) / (BAIYUN_BOUNDS.maxLng - BAIYUN_BOUNDS.minLng) * W;
@@ -20,10 +21,6 @@ const SCENERY = `
 <g fill="#24382c">
   <circle cx="150" cy="560" r="14"/><circle cx="205" cy="585" r="11"/><circle cx="620" cy="540" r="15"/>
   <circle cx="675" cy="565" r="10"/><circle cx="820" cy="600" r="13"/><circle cx="420" cy="640" r="12"/>
-</g>
-<g fill="#94a297" font-size="15" opacity="0.5" font-family="sans-serif">
-  <text x="255" y="336" text-anchor="middle">黄婆洞水库</text>
-  <text x="560" y="415" text-anchor="middle">摩星岭</text>
 </g>`;
 
 export function heatTier(cardCount) {
@@ -40,6 +37,7 @@ export function createStubMap() {
   const markerEls = new Map();
   let pickCb = null, anchorCb = null;
   let drag = null;
+  let labelsDirty = true;
 
   const size = () => ({ w: container.clientWidth, h: container.clientHeight });
   const scales = () => {
@@ -69,18 +67,97 @@ export function createStubMap() {
     const tx = w / 2 - worldX(center.lng) * sx;
     const ty = h / 2 - worldY(center.lat) * sy;
     scene.setAttribute('transform', `translate(${tx} ${ty}) scale(${sx} ${sy})`);
+    positionAll();
+    if (labelsDirty) { labelsDirty = false; layoutLabels(); }
+  }
+
+  function positionAll() {
     for (const anchor of anchors) {
       const el = markerEls.get(anchor.id);
       if (!el) continue;
       const { x, y } = toScreen(anchor.lng, anchor.lat);
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
+      place(el, x, y);
     }
+  }
+
+  // 视口外的锚点直接隐藏（不钳到边缘制造假位置）；贴边的内缩，避免标签被裁掉。
+  // clamp 只影响屏幕落位，不参与吸附/落点计算。
+  function place(el, x, y) {
+    const { w, h } = size();
+    const bw = el._box?.w ?? 0;
+    const bh = el._box?.h ?? 0;
+    const half = el._box?.half ?? 0;
+    const off = x < -bw / 2 || x > w + bw / 2 || y - half < -bh || y - half > h + bh;
+    el.style.visibility = off ? 'hidden' : '';
+    el.dataset.offscreen = off ? '1' : '';
+    if (off) return;
+    const px = Math.min(Math.max(x, bw / 2 + 6), Math.max(bw / 2 + 6, w - bw / 2 - 6));
+    const py = Math.min(Math.max(y, half + 6), Math.max(half + 6, h - bh + half - 6));
+    el.style.left = px + 'px';
+    el.style.top = py + 'px';
+  }
+
+  const measure = el => {
+    el._box = { w: el.offsetWidth, h: el.offsetHeight, half: (el.querySelector('.dot')?.offsetHeight ?? 0) / 2 };
+  };
+
+  // 屏幕圆心表：命中判定只认圆心，不认 DOM 层级（低缩放邻钉热区重叠时按最近圆心取，D9）。
+  // 标签矩形一并带上：点标签文字也算点这个钉（标签已让开别人的圆点热区，不会撞车）。
+  function dotCenters() {
+    const list = [];
+    for (const anchor of anchors) {
+      const el = markerEls.get(anchor.id);
+      if (!el || el.dataset.offscreen) continue;
+      const box = el.querySelector('.dot')?.getBoundingClientRect();
+      if (!box) continue;
+      const label = el.querySelector('.label');
+      const rect = label && getComputedStyle(label).display !== 'none' ? label.getBoundingClientRect() : null;
+      list.push({
+        id: anchor.id,
+        kind: anchor.kind,
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        label: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null,
+      });
+    }
+    return list;
+  }
+
+  // 标签贪心避让：按「卡数多优先、POI 优先于自由钉」顺序占位；
+  // 与已放标签或「别的圆点热区」冲突时只隐藏标签，圆点始终保留。
+  function layoutLabels() {
+    const items = [];
+    for (const anchor of anchors) {
+      const el = markerEls.get(anchor.id);
+      if (!el) continue;
+      const label = el.querySelector('.label');
+      if (label) label.classList.remove('is-hidden');
+      measure(el);
+      items.push({ anchor, el, label });
+    }
+    items.sort((a, b) => labelPriority(a.anchor, b.anchor));
+    const centering = new Map(dotCenters().map(c => [c.id, c]));
+    const entries = [];
+    for (const { anchor, el, label } of items) {
+      if (!label || el.dataset.offscreen) continue;
+      const dot = centering.get(anchor.id);
+      const rect = label.getBoundingClientRect();
+      if (!dot || !rect.width) continue;
+      entries.push({ id: anchor.id, label: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, dot });
+    }
+    for (const id of planLabels(entries)) {
+      const el = markerEls.get(id);
+      el.querySelector('.label')?.classList.add('is-hidden');
+      measure(el);
+    }
+    positionAll();
   }
 
   function buildMarker(anchor) {
     const el = document.createElement('div');
     el.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
+    el.dataset.anchorId = anchor.id;
+    el.title = anchor.name;
     const glow = document.createElement('span');
     glow.className = 'glow';
     const dot = document.createElement('span');
@@ -90,10 +167,8 @@ export function createStubMap() {
     label.className = 'label';
     label.textContent = anchor.name;
     el.append(dot, label);
-    el.addEventListener('click', event => {
-      event.stopPropagation();
-      anchorCb?.(anchor.id);
-    });
+    // 点击统一由 pointerup 的最近圆心命中测试分发：容器 setPointerCapture 会把 click 重定向到容器，
+    // 挂在本元素上的 click 在真实浏览器里不会触发（P2-D2 实测发现）。
     return el;
   }
 
@@ -129,8 +204,16 @@ export function createStubMap() {
         drag = null;
         if (!wasClick) return;
         const rect = container.getBoundingClientRect();
+        const action = resolvePointer({
+          candidates: dotCenters(),
+          point: { x: event.clientX, y: event.clientY },
+          radius: HIT_RADIUS_PX,
+          picking: container.classList.contains('picking'),
+        });
+        if (action.type === 'anchor') { anchorCb?.(action.anchorId); return; }
         pickCb?.(toLngLat(event.clientX - rect.left, event.clientY - rect.top));
       });
+      container.addEventListener('pointercancel', () => { drag = null; });
       container.addEventListener('wheel', event => {
         event.preventDefault();
         adapter.zoomBy(event.deltaY < 0 ? 0.5 : -0.5);
@@ -138,9 +221,11 @@ export function createStubMap() {
 
       resizeObserver = new ResizeObserver(() => {
         svg.setAttribute('viewBox', `0 0 ${container.clientWidth} ${container.clientHeight}`);
+        labelsDirty = true;
         render();
       });
       resizeObserver.observe(container);
+      labelsDirty = true;
       render();
     },
     setAnchors(list) {
@@ -152,6 +237,7 @@ export function createStubMap() {
         markerEls.set(anchor.id, el);
         layer.appendChild(el);
       }
+      labelsDirty = true;
       render();
     },
     updateAnchor(anchor) {
@@ -161,26 +247,31 @@ export function createStubMap() {
       const el = buildMarker(anchor);
       if (old) old.replaceWith(el); else layer.appendChild(el);
       markerEls.set(anchor.id, el);
+      labelsDirty = true;
       render();
     },
     fitBounds() {
       center = { lng: (BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2, lat: (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2 };
       zoom = 13;
+      labelsDirty = true;
       render();
     },
     getZoom: () => zoom,
     zoomBy(delta) {
-      zoom = Math.min(19, Math.max(12, zoom + delta));
+      zoom = clampZoom(zoom + delta);
+      labelsDirty = true;
       render();
     },
     setPicking(on) { container.classList.toggle('picking', on); },
     onPick(cb) { pickCb = cb; },
     onAnchorClick(cb) { anchorCb = cb; },
+    onError() {},
     focusAnchor(id) {
       const anchor = anchors.find(a => a.id === id);
       if (!anchor) return;
       center = { lng: anchor.lng, lat: anchor.lat };
       zoom = Math.max(zoom, 15);
+      labelsDirty = true;
       render();
     },
     destroy() {

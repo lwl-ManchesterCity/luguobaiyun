@@ -1,5 +1,9 @@
 export const BAIYUN_BOUNDS = { minLng: 113.27, minLat: 23.14, maxLng: 113.35, maxLat: 23.21 };
 export const FREE_PIN_REUSE_METERS = 10;
+export const ZOOM_MIN = 12;
+export const ZOOM_MAX = 19;
+
+export const clampZoom = zoom => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 
 export function inBounds(lng, lat) {
   return Number.isFinite(lng) && Number.isFinite(lat)

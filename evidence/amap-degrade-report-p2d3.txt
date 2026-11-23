@@ -1,0 +1,67 @@
+# amap 降级路径（假 window.AMap 注入，无真 Key；2026-11-23 11:26）
+# 场景 A：瓦片 <img> 连续 404（阈值 4）；场景 B：首屏永不 complete（看门狗 15s）
+{
+ "tile-error": {
+  "before": {
+   "errorShown": true,
+   "text": "底图瓦片加载失败",
+   "markers": 0,
+   "fake": {
+    "maps": 1,
+    "adds": 0,
+    "removes": 0,
+    "completes": 0
+   }
+  },
+  "retried": true,
+  "after": {
+   "errorShown": true,
+   "text": "底图瓦片加载失败",
+   "markers": 0,
+   "fake": {
+    "maps": 2,
+    "adds": 0,
+    "removes": 0,
+    "completes": 0
+   }
+  },
+  "consoleErrors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+ },
+ "render-timeout": {
+  "before": {
+   "errorShown": true,
+   "text": "底图渲染超时",
+   "markers": 0,
+   "fake": {
+    "maps": 1,
+    "adds": 0,
+    "removes": 0,
+    "completes": 0
+   }
+  },
+  "retried": true,
+  "after": {
+   "errorShown": true,
+   "text": "正在重新加载底图…",
+   "markers": 0,
+   "fake": {
+    "maps": 2,
+    "adds": 0,
+    "removes": 0,
+    "completes": 0
+   }
+  },
+  "consoleErrors": []
+ }
+}

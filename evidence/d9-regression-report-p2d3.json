@@ -1,0 +1,141 @@
+{
+  "report": {
+    "320": {
+      "gap": {
+        "dx": 0,
+        "dy": -9.7,
+        "distance": 9.7
+      },
+      "labels": {
+        "shown": 8,
+        "total": 17
+      },
+      "picking": {
+        "confirmOpen": true,
+        "target": "摩星岭（命名景点）",
+        "coords": "113.30700, 23.18301 · 缩放 13",
+        "drawerOpen": false
+      },
+      "consoleErrors": []
+    },
+    "390": {
+      "gap": {
+        "dx": 0,
+        "dy": -15,
+        "distance": 15
+      },
+      "labels": {
+        "shown": 10,
+        "total": 17
+      },
+      "picking": {
+        "confirmOpen": true,
+        "target": "摩星岭（命名景点）",
+        "coords": "113.30701, 23.18300 · 缩放 13",
+        "drawerOpen": false
+      },
+      "consoleErrors": []
+    },
+    "1280": {
+      "gap": {
+        "dx": 0,
+        "dy": -13.9,
+        "distance": 13.9
+      },
+      "labels": {
+        "shown": 13,
+        "total": 17
+      },
+      "picking": {
+        "confirmOpen": true,
+        "target": "摩星岭（命名景点）",
+        "coords": "113.30700, 23.18300 · 缩放 13",
+        "drawerOpen": false
+      },
+      "consoleErrors": []
+    }
+  },
+  "log": [
+    {
+      "viewport": "390x844",
+      "point": "(180.4,366.3)",
+      "nearest": "摩星岭@0px < 回归邻钉@15px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "390x844",
+      "point": "(180.4,351.3)",
+      "nearest": "回归邻钉@0px < 摩星岭@15px",
+      "expect": "回归邻钉",
+      "got": "回归邻钉",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "390x844",
+      "point": "(180.4,393.9)",
+      "nearest": "摩星岭@27.6px < 回归邻钉@42.6px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "320x568",
+      "point": "(148,256.9)",
+      "nearest": "摩星岭@0px < 回归邻钉@9.7px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "320x568",
+      "point": "(148,247.2)",
+      "nearest": "回归邻钉@0px < 摩星岭@9.7px",
+      "expect": "回归邻钉",
+      "got": "回归邻钉",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "320x568",
+      "point": "(148,284.5)",
+      "nearest": "摩星岭@27.6px < 回归邻钉@37.3px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "1280x800",
+      "point": "(444,358)",
+      "nearest": "摩星岭@0px < 回归邻钉@13.9px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "1280x800",
+      "point": "(444,344.1)",
+      "nearest": "回归邻钉@0px < 摩星岭@13.9px",
+      "expect": "回归邻钉",
+      "got": "回归邻钉",
+      "drawerOpen": true,
+      "pass": true
+    },
+    {
+      "viewport": "1280x800",
+      "point": "(444,387.2)",
+      "nearest": "摩星岭@29.2px < 回归邻钉@43.1px",
+      "expect": "摩星岭",
+      "got": "摩星岭",
+      "drawerOpen": true,
+      "pass": true
+    }
+  ]
+}

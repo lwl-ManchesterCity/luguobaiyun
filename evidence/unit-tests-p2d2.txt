@@ -1,0 +1,253 @@
+# node --test tests/*.test.mjs  —— P2-D2 预备复跑（2026-11-23 11:00）
+# Node v22.22.2
+
+TAP version 13
+# Subtest: haversine：已知距离近似正确
+ok 1 - haversine：已知距离近似正确
+  ---
+  duration_ms: 0.4165
+  type: 'test'
+  ...
+# Subtest: 吸附半径随缩放分档
+ok 2 - 吸附半径随缩放分档
+  ---
+  duration_ms: 0.265459
+  type: 'test'
+  ...
+# Subtest: 点选吸附：zoom16 时 30m 内吸附到 POI
+ok 3 - 点选吸附：zoom16 时 30m 内吸附到 POI
+  ---
+  duration_ms: 0.356709
+  type: 'test'
+  ...
+# Subtest: 点选吸附：同一位置 zoom13 半径 120m 仍吸附，超出则自由钉
+ok 4 - 点选吸附：同一位置 zoom13 半径 120m 仍吸附，超出则自由钉
+  ---
+  duration_ms: 0.25225
+  type: 'test'
+  ...
+# Subtest: 自由钉 10m 内提示复用，之外新建
+ok 5 - 自由钉 10m 内提示复用，之外新建
+  ---
+  duration_ms: 0.435875
+  type: 'test'
+  ...
+# Subtest: 多 POI 取最近
+ok 6 - 多 POI 取最近
+  ---
+  duration_ms: 0.319334
+  type: 'test'
+  ...
+# Subtest: 边界：只接受白云山范围
+ok 7 - 边界：只接受白云山范围
+  ---
+  duration_ms: 0.665042
+  type: 'test'
+  ...
+# Subtest: 文本：500 字通过，501 字拒收（按码点计数）
+ok 8 - 文本：500 字通过，501 字拒收（按码点计数）
+  ---
+  duration_ms: 1.150792
+  type: 'test'
+  ...
+# Subtest: 文本：空白归一为空，非字符串拒收
+ok 9 - 文本：空白归一为空，非字符串拒收
+  ---
+  duration_ms: 0.887375
+  type: 'test'
+  ...
+# Subtest: 文本：关键词命中拒发
+ok 10 - 文本：关键词命中拒发
+  ---
+  duration_ms: 0.063625
+  type: 'test'
+  ...
+# Subtest: 自由钉命名：≤12 字，关键词同样过滤
+ok 11 - 自由钉命名：≤12 字，关键词同样过滤
+  ---
+  duration_ms: 0.095041
+  type: 'test'
+  ...
+# Subtest: 限频：每小时 ≤5 卡
+ok 12 - 限频：每小时 ≤5 卡
+  ---
+  duration_ms: 1.18375
+  type: 'test'
+  ...
+# Subtest: 限频：每小时窗口外的卡不计入
+ok 13 - 限频：每小时窗口外的卡不计入
+  ---
+  duration_ms: 0.171125
+  type: 'test'
+  ...
+# Subtest: 限频：每天 ≤20 卡
+ok 14 - 限频：每天 ≤20 卡
+  ---
+  duration_ms: 0.1765
+  type: 'test'
+  ...
+# Subtest: ipHash：稳定 SHA-256，不同 IP 不同哈希
+ok 15 - ipHash：稳定 SHA-256，不同 IP 不同哈希
+  ---
+  duration_ms: 6.132292
+  type: 'test'
+  ...
+# Subtest: clientIp：取 x-forwarded-for 首段，缺失回退 unknown
+ok 16 - clientIp：取 x-forwarded-for 首段，缺失回退 unknown
+  ---
+  duration_ms: 9.630916
+  type: 'test'
+  ...
+# Subtest: constantTimeEqual：长度不同/内容不同均 false
+ok 17 - constantTimeEqual：长度不同/内容不同均 false
+  ---
+  duration_ms: 0.287916
+  type: 'test'
+  ...
+# Subtest: JPEG：识别魔数与尺寸
+ok 18 - JPEG：识别魔数与尺寸
+  ---
+  duration_ms: 0.506167
+  type: 'test'
+  ...
+# Subtest: JPEG：带 GPS EXIF 的图剥除后无 EXIF/GPS 字节
+ok 19 - JPEG：带 GPS EXIF 的图剥除后无 EXIF/GPS 字节
+  ---
+  duration_ms: 0.326959
+  type: 'test'
+  ...
+# Subtest: PNG：eXIf 与 tEXt 剥除，关键块与 CRC 保留
+ok 20 - PNG：eXIf 与 tEXt 剥除，关键块与 CRC 保留
+  ---
+  duration_ms: 1.290334
+  type: 'test'
+  ...
+# Subtest: WebP：EXIF/XMP 块剥除，VP8X 标志位清零，RIFF 长度一致
+ok 21 - WebP：EXIF/XMP 块剥除，VP8X 标志位清零，RIFF 长度一致
+  ---
+  duration_ms: 1.024542
+  type: 'test'
+  ...
+# Subtest: 非法类型拒收：GIF/文本/空字节
+ok 22 - 非法类型拒收：GIF/文本/空字节
+  ---
+  duration_ms: 0.097333
+  type: 'test'
+  ...
+# Subtest: 超大尺寸拒收
+ok 23 - 超大尺寸拒收
+  ---
+  duration_ms: 0.0765
+  type: 'test'
+  ...
+# Subtest: 无 Key：stub 模式返回 key_required，不触网
+ok 24 - 无 Key：stub 模式返回 key_required，不触网
+  ---
+  duration_ms: 0.444667
+  type: 'test'
+  ...
+# Subtest: 契约：请求打到高德 place/text，参数齐全，坐标 GCJ-02 原样透传
+ok 25 - 契约：请求打到高德 place/text，参数齐全，坐标 GCJ-02 原样透传
+  ---
+  duration_ms: 14.926375
+  type: 'test'
+  ...
+# Subtest: 契约：API 报错/无结果/坏坐标分别归类
+ok 26 - 契约：API 报错/无结果/坏坐标分别归类
+  ---
+  duration_ms: 1.263625
+  type: 'test'
+  ...
+# Subtest: health 与空锚点列表
+ok 27 - health 与空锚点列表
+  ---
+  duration_ms: 11.658291
+  type: 'test'
+  ...
+# Subtest: 发布文字卡：创建自由钉 + 卡，响应不含 ipHash
+ok 28 - 发布文字卡：创建自由钉 + 卡，响应不含 ipHash
+  ---
+  duration_ms: 4.710584
+  type: 'test'
+  ...
+# Subtest: 发布到已有锚点：anchorId 复用，不新建
+ok 29 - 发布到已有锚点：anchorId 复用，不新建
+  ---
+  duration_ms: 1.627958
+  type: 'test'
+  ...
+# Subtest: 服务端吸附：近 POI 吸附，远则自由钉
+ok 30 - 服务端吸附：近 POI 吸附，远则自由钉
+  ---
+  duration_ms: 1.4665
+  type: 'test'
+  ...
+# Subtest: 护栏：越界/关键词/超长/空内容/非法命名拒收
+ok 31 - 护栏：越界/关键词/超长/空内容/非法命名拒收
+  ---
+  duration_ms: 1.689167
+  type: 'test'
+  ...
+# Subtest: 限频：同 IP 第 6 卡/小时被拒，换 IP 放行
+ok 32 - 限频：同 IP 第 6 卡/小时被拒，换 IP 放行
+  ---
+  duration_ms: 2.800166
+  type: 'test'
+  ...
+# Subtest: 限频：日窗口 20 卡拒收
+ok 33 - 限频：日窗口 20 卡拒收
+  ---
+  duration_ms: 0.663583
+  type: 'test'
+  ...
+# Subtest: 图片卡：带 GPS EXIF 上传 → 存储对象无 EXIF，公开图片接口同样无 EXIF
+ok 34 - 图片卡：带 GPS EXIF 上传 → 存储对象无 EXIF，公开图片接口同样无 EXIF
+  ---
+  duration_ms: 1.006583
+  type: 'test'
+  ...
+# Subtest: 图片卡：PNG 带 eXIf 同样剥除；纯图卡 kind=image
+ok 35 - 图片卡：PNG 带 eXIf 同样剥除；纯图卡 kind=image
+  ---
+  duration_ms: 0.774375
+  type: 'test'
+  ...
+# Subtest: 图片护栏：非法类型/坏 base64 拒收
+ok 36 - 图片护栏：非法类型/坏 base64 拒收
+  ---
+  duration_ms: 0.508917
+  type: 'test'
+  ...
+# Subtest: 管理删除：无 Token/错 Token 拒，正确 Token 软删并减计数
+ok 37 - 管理删除：无 Token/错 Token 拒，正确 Token 软删并减计数
+  ---
+  duration_ms: 0.705333
+  type: 'test'
+  ...
+# Subtest: 管理重置：清 cards 与自由钉，保留 POI 与种子
+ok 38 - 管理重置：清 cards 与自由钉，保留 POI 与种子
+  ---
+  duration_ms: 0.984958
+  type: 'test'
+  ...
+# Subtest: 种子注入：admin/seed 走同一护栏管线，isSample 强制 true，幂等
+ok 39 - 种子注入：admin/seed 走同一护栏管线，isSample 强制 true，幂等
+  ---
+  duration_ms: 0.707
+  type: 'test'
+  ...
+# Subtest: 路由边界：缺参数 400、未知路径 404、错误方法 405
+ok 40 - 路由边界：缺参数 400、未知路径 404、错误方法 405
+  ---
+  duration_ms: 0.303333
+  type: 'test'
+  ...
+1..40
+# tests 40
+# suites 0
+# pass 40
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 100.901166
