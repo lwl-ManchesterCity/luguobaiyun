@@ -57,7 +57,8 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
 };
 
-const runtime = createMemoryRuntime({ seed: await loadFixtureSeed() });
+// ADMIN_TOKEN 由作者终端注入；未设时回落夹具默认值，管理面拒绝现状不变
+const runtime = createMemoryRuntime({ seed: await loadFixtureSeed(), adminToken: process.env.ADMIN_TOKEN });
 const handle = application(runtime);
 const port = Number(process.argv[2] ?? 8787);
 
