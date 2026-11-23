@@ -4,7 +4,7 @@ import { heatTier } from './stub-map.js';
 import { HIT_RADIUS_PX, labelPriority, planLabels, resolvePointer } from './hit-test.js';
 
 export const AMAP_VERSION = '2.0';
-const DEFAULT_ZOOM = 13;
+const DEFAULT_ZOOM = 14;
 const LOAD_TIMEOUT_MS = 12000;
 const RENDER_TIMEOUT_MS = 15000;
 const TILE_ERROR_LIMIT = 4;
