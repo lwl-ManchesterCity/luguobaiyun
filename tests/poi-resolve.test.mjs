@@ -6,6 +6,7 @@ import {
   pickBestMatch,
   searchPoiMatches,
   resolvePoiCoordinate,
+  summarizeResult,
 } from '../scripts/poi-search.mjs';
 
 const noPause = { delayMs: 0, pause: async () => {} };
@@ -92,4 +93,28 @@ test('无 Key：resolve 返回 key_required 且不触网', async () => {
   const result = await resolvePoiCoordinate({ poi: { name: 'x' }, key: '', fetchImpl: () => { called = true; } });
   assert.equal(result.status, 'key_required');
   assert.equal(called, false);
+});
+
+test('失败透出：api_error 携带 infocode/info/via/attempts（text 与 around 两路）', async () => {
+  const fetchImpl = async () => Response.json({ status: '0', infocode: '10001', info: 'INVALID_USER_KEY' });
+  const result = await resolvePoiCoordinate({ poi: { searchName: '野人谷', name: '野人谷' }, key: 'k', fetchImpl, ...noPause });
+  assert.equal(result.status, 'api_error');
+  assert.equal(result.infocode, '10001');
+  assert.equal(result.info, 'INVALID_USER_KEY');
+  assert.equal(result.via, 'around:野人谷');
+  assert.ok(result.attempts >= 2);
+  assert.equal(result.lng, undefined);
+});
+
+test('CLI 行形状：失败带 infocode/info/via/attempts，ok 带 amapName，缺省补 null/0', () => {
+  const failed = summarizeResult('a_yerengu', { status: 'api_error', infocode: '10021', info: 'CUQPS_HAS_EXCEEDED_THE_LIMIT', via: 'text:野人谷', attempts: 4 });
+  assert.deepEqual(failed, {
+    id: 'a_yerengu', status: 'api_error', via: 'text:野人谷', amapName: null,
+    attempts: 4, infocode: '10021', info: 'CUQPS_HAS_EXCEEDED_THE_LIMIT',
+  });
+  const ok = summarizeResult('a_moxingling', { status: 'ok', name: '摩星岭', lng: 113.3, lat: 23.18, via: 'text:摩星岭', attempts: 1 });
+  assert.equal(ok.amapName, '摩星岭');
+  assert.equal(ok.infocode, null);
+  const bare = summarizeResult('a_x', { status: 'not_found' });
+  assert.deepEqual(bare, { id: 'a_x', status: 'not_found', via: null, amapName: null, attempts: 0, infocode: null, info: null });
 });

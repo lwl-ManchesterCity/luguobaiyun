@@ -45,7 +45,7 @@ async function fetchJson(url, fetchImpl) {
     const response = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return { status: 'http_error', httpStatus: response.status, matches: [] };
     const data = await response.json();
-    if (data.status !== '1') return { status: 'api_error', infocode: data.infocode, matches: [] };
+    if (data.status !== '1') return { status: 'api_error', infocode: data.infocode, info: data.info, matches: [] };
     return { status: 'ok', matches: parseMatches(data.pois) };
   } catch {
     return { status: 'network_error', matches: [] };
@@ -101,7 +101,7 @@ export function pickBestMatch(matches = []) {
 }
 
 export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayMs = 350, pause = ms => new Promise(done => setTimeout(done, ms)) }) {
-  if (!key) return { status: 'key_required' };
+  if (!key) return { status: 'key_required', attempts: 0 };
   let lastFailure = null;
   let attempts = 0;
   for (const keyword of keywordCandidates(poi)) {
@@ -117,7 +117,7 @@ export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayM
       if (match) return { status: 'ok', via: `text:${keyword}`, attempts, ...match };
       if (result.matches.length) lastFailure = { status: 'out_of_area', via: `text:${keyword}`, attempts };
     } else if (result.status !== 'not_found') {
-      lastFailure = { status: result.status, infocode: result.infocode ?? null, via: `text:${keyword}`, attempts };
+      lastFailure = { status: result.status, infocode: result.infocode ?? null, info: result.info ?? null, via: `text:${keyword}`, attempts };
     }
     await pause(delayMs);
   }
@@ -130,10 +130,17 @@ export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayM
       if (match) return { status: 'ok', via: `around:${core}`, attempts, ...match };
       if (around.matches.length) lastFailure = { status: 'out_of_area', via: `around:${core}`, attempts };
     } else if (around.status !== 'not_found') {
-      lastFailure = { status: around.status, infocode: around.infocode ?? null, via: `around:${core}`, attempts };
+      lastFailure = { status: around.status, infocode: around.infocode ?? null, info: around.info ?? null, via: `around:${core}`, attempts };
     }
   }
   return lastFailure ?? { status: 'not_found', attempts };
+}
+
+export function summarizeResult(id, result) {
+  return {
+    id, status: result.status, via: result.via ?? null, amapName: result.name ?? null,
+    attempts: result.attempts ?? 0, infocode: result.infocode ?? null, info: result.info ?? null,
+  };
 }
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -150,7 +157,7 @@ async function main() {
       continue;
     }
     const result = await resolvePoiCoordinate({ poi, key });
-    results.push({ id: poi.id, status: result.status, via: result.via ?? null, amapName: result.name ?? null, attempts: result.attempts });
+    results.push(summarizeResult(poi.id, result));
     if (result.status === 'ok') {
       poi.lng = result.lng;
       poi.lat = result.lat;
