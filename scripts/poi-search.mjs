@@ -1,9 +1,18 @@
 // 高德 Web 服务 POI 搜索取坐标（GCJ-02，零转换）。Key 未到位时返回 key_required，不触网。
+// 单关键词的契约保持不变（place/text, city=广州, citylimit, GCJ-02 原样透传）；
+// 批量取坐标走 resolvePoiCoordinate：候选关键词 → 包围盒择优 → around 兜底，避免 pois[0] 直接落库。
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BAIYUN_BOUNDS, inBounds, distanceMeters } from '../web/js/geo.js';
 
 export const AMAP_POI_ENDPOINT = 'https://restapi.amap.com/v3/place/text';
+export const AMAP_AROUND_ENDPOINT = 'https://restapi.amap.com/v3/place/around';
+
+const BAIYUN_CENTER = {
+  lng: (BAIYUN_BOUNDS.minLng + BAIYUN_BOUNDS.maxLng) / 2,
+  lat: (BAIYUN_BOUNDS.minLat + BAIYUN_BOUNDS.maxLat) / 2,
+};
 
 export async function searchPoi({ name, key, city = '广州', fetchImpl = fetch }) {
   if (!key) return { status: 'key_required', name, lng: null, lat: null };
@@ -26,6 +35,107 @@ export async function searchPoi({ name, key, city = '广州', fetchImpl = fetch 
   return { status: 'ok', name: poi.name, lng, lat, address: poi.address ?? '', source: 'amap-poi' };
 }
 
+const parseMatches = pois => (Array.isArray(pois) ? pois : []).map(poi => {
+  const [lng, lat] = String(poi.location ?? '').split(',').map(Number);
+  return { name: poi.name ?? '', address: poi.address ?? '', lng, lat };
+}).filter(match => Number.isFinite(match.lng) && Number.isFinite(match.lat));
+
+async function fetchJson(url, fetchImpl) {
+  try {
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return { status: 'http_error', httpStatus: response.status, matches: [] };
+    const data = await response.json();
+    if (data.status !== '1') return { status: 'api_error', infocode: data.infocode, matches: [] };
+    return { status: 'ok', matches: parseMatches(data.pois) };
+  } catch {
+    return { status: 'network_error', matches: [] };
+  }
+}
+
+export async function searchPoiMatches({ name, key, city = '广州', fetchImpl = fetch }) {
+  if (!key) return { status: 'key_required', matches: [] };
+  const url = new URL(AMAP_POI_ENDPOINT);
+  url.searchParams.set('key', key);
+  url.searchParams.set('keywords', name);
+  url.searchParams.set('city', city);
+  url.searchParams.set('citylimit', 'true');
+  url.searchParams.set('offset', '5');
+  url.searchParams.set('page', '1');
+  url.searchParams.set('extensions', 'base');
+  return fetchJson(url, fetchImpl);
+}
+
+export async function searchAround({ keyword, key, location = BAIYUN_CENTER, radius = 4000, fetchImpl = fetch }) {
+  if (!key) return { status: 'key_required', matches: [] };
+  const url = new URL(AMAP_AROUND_ENDPOINT);
+  url.searchParams.set('key', key);
+  url.searchParams.set('keywords', keyword);
+  url.searchParams.set('location', `${location.lng},${location.lat}`);
+  url.searchParams.set('radius', String(radius));
+  url.searchParams.set('offset', '10');
+  url.searchParams.set('page', '1');
+  url.searchParams.set('extensions', 'base');
+  return fetchJson(url, fetchImpl);
+}
+
+const stripBaiyun = value => String(value ?? '').replace(/^白云山/, '').trim();
+
+export function keywordCandidates(poi) {
+  const seen = new Set();
+  const list = [];
+  for (const value of [poi?.searchName, poi?.name, stripBaiyun(poi?.searchName), stripBaiyun(poi?.name)]) {
+    const keyword = String(value ?? '').trim();
+    if (!keyword || seen.has(keyword)) continue;
+    seen.add(keyword);
+    list.push(keyword);
+  }
+  return list;
+}
+
+// 盒子外的高德命中宁可不用（同名异地风险），盒内取距白云山中心最近者。
+export function pickBestMatch(matches = []) {
+  const inside = matches.filter(match => inBounds(match.lng, match.lat));
+  if (!inside.length) return null;
+  const toCenter = match => distanceMeters(BAIYUN_CENTER.lng, BAIYUN_CENTER.lat, match.lng, match.lat);
+  return inside.reduce((best, match) => (toCenter(match) < toCenter(best) ? match : best));
+}
+
+export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayMs = 350, pause = ms => new Promise(done => setTimeout(done, ms)) }) {
+  if (!key) return { status: 'key_required' };
+  let lastFailure = null;
+  let attempts = 0;
+  for (const keyword of keywordCandidates(poi)) {
+    attempts += 1;
+    let result = await searchPoiMatches({ name: keyword, key, fetchImpl });
+    if (['api_error', 'http_error', 'network_error'].includes(result.status)) {
+      await pause(1200);
+      attempts += 1;
+      result = await searchPoiMatches({ name: keyword, key, fetchImpl });
+    }
+    if (result.status === 'ok') {
+      const match = pickBestMatch(result.matches);
+      if (match) return { status: 'ok', via: `text:${keyword}`, attempts, ...match };
+      if (result.matches.length) lastFailure = { status: 'out_of_area', via: `text:${keyword}`, attempts };
+    } else if (result.status !== 'not_found') {
+      lastFailure = { status: result.status, infocode: result.infocode ?? null, via: `text:${keyword}`, attempts };
+    }
+    await pause(delayMs);
+  }
+  const core = stripBaiyun(poi?.searchName ?? poi?.name);
+  if (core) {
+    attempts += 1;
+    const around = await searchAround({ keyword: core, key, fetchImpl });
+    if (around.status === 'ok') {
+      const match = pickBestMatch(around.matches);
+      if (match) return { status: 'ok', via: `around:${core}`, attempts, ...match };
+      if (around.matches.length) lastFailure = { status: 'out_of_area', via: `around:${core}`, attempts };
+    } else if (around.status !== 'not_found') {
+      lastFailure = { status: around.status, infocode: around.infocode ?? null, via: `around:${core}`, attempts };
+    }
+  }
+  return lastFailure ?? { status: 'not_found', attempts };
+}
+
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 async function main() {
@@ -39,8 +149,8 @@ async function main() {
       results.push({ id: poi.id, status: 'cached' });
       continue;
     }
-    const result = await searchPoi({ name: poi.searchName ?? poi.name, key });
-    results.push({ id: poi.id, status: result.status });
+    const result = await resolvePoiCoordinate({ poi, key });
+    results.push({ id: poi.id, status: result.status, via: result.via ?? null, amapName: result.name ?? null, attempts: result.attempts });
     if (result.status === 'ok') {
       poi.lng = result.lng;
       poi.lat = result.lat;
