@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtemp, cp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,6 +71,15 @@ test('dev 服务器：author-pick 保存后同步写回沙箱 pois.json，示意
     for (const sub of ['dev', 'functions', 'data']) {
       await cp(join(root, sub), join(dir, sub), { recursive: true });
     }
+    // 作者可能已写回真实坐标：沙箱内把目标 POI 重置回 pending，测试与仓库现状解耦
+    const sandboxPoisPath = join(dir, 'data/pois.json');
+    const sandboxPois = JSON.parse(await readFile(sandboxPoisPath, 'utf8'));
+    const target = sandboxPois.pois.find(entry => entry.id === 'a_yerengu');
+    target.lng = null;
+    target.lat = null;
+    target.coordinateSource = 'pending';
+    await writeFile(sandboxPoisPath, JSON.stringify(sandboxPois, null, 2) + '\n');
+    const realPoisBefore = await readFile(join(root, 'data/pois.json'), 'utf8');
     await withDevServer({ ADMIN_TOKEN: 'local-test-token-not-real' }, async base => {
       const before = await (await fetch(`${base}/__dev/coords`)).json();
       assert.ok(before.stubAnchorIds.includes('a_yerengu'));
@@ -89,8 +98,7 @@ test('dev 服务器：author-pick 保存后同步写回沙箱 pois.json，示意
       assert.ok(!after.stubAnchorIds.includes('a_yerengu'));
       const anchors = await (await fetch(`${base}/functions/v1/app/anchors`)).json();
       assert.equal(anchors.find(a => a.id === 'a_yerengu').lng, 113.312);
-      const real = JSON.parse(await readFile(join(root, 'data/pois.json'), 'utf8'));
-      assert.equal(real.pois.find(entry => entry.id === 'a_yerengu').coordinateSource, 'pending');
+      assert.equal(await readFile(join(root, 'data/pois.json'), 'utf8'), realPoisBefore);
     }, dir);
   } finally {
     await rm(dir, { recursive: true, force: true });

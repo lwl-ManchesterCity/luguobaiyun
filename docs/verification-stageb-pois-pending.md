@@ -42,7 +42,7 @@
 `scripts/poi-search.mjs`（`searchPoi` 单关键词契约保持不变，`tests/poi-contract.test.mjs` 全绿）：
 
 - `keywordCandidates(poi)`：`searchName` → `name` → 二者去掉「白云山」前缀，去空去重。
-- `pickBestMatch(matches)`：**盒外命中一律不用**；盒内取距白云山中心最近者（同名异地防误写）。
+- `pickBestMatch(matches, core)`：**名称相关性护栏**——命中名须含该轮查询核心词（keyword 去「白云山」前缀，空则回落 poi 核心别名），含核心词但以「店/公交站/地铁站」类后缀结尾的分支门店/站点排除（便利店≠植物园、山顶公园≠南门）；**盒外命中一律不用**；盒内取距白云山中心最近者。无名称相关命中返回 null，走 around 兜底（同样适用护栏），最终落 `not_found`/`out_of_area` 交作者点选，绝不退化为纯距离择优。
 - `searchPoiMatches` / `searchAround`：文本检索保留全部合法命中；未命中时以白云山中心为圆心、半径 4km 走 `place/around`。
 - `resolvePoiCoordinate`：候选逐词检索；`api_error`/`http_error`/`network_error` 暂停 1.2s 重试一次；词间 350ms 间隔；最终状态区分 `not_found` / `out_of_area` / `api_error`。
 - CLI 写回条件不变：仅 `ok` 时写 `lng/lat/coordinateSource/amapPoiName`；作者终端重跑即可。

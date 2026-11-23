@@ -92,9 +92,21 @@ export function keywordCandidates(poi) {
   return list;
 }
 
-// 盒子外的高德命中宁可不用（同名异地风险），盒内取距白云山中心最近者。
-export function pickBestMatch(matches = []) {
-  const inside = matches.filter(match => inBounds(match.lng, match.lat));
+const NAME_EXCLUDED_SUFFIXES = ['店', '公交站', '地铁站'];
+
+// 名称相关性护栏：命中名必须含查询核心词；「7-ELEVEn(云萝植物园店)」这类分支门店
+// 与「…公交站/地铁站」类站点即使盒内、离中心更近也不得参与择优。
+export function nameRelevant(name, core) {
+  if (!core) return false;
+  const value = String(name ?? '');
+  if (!value.includes(core)) return false;
+  const trimmed = value.replace(/[)）]+$/, '').trim();
+  return !NAME_EXCLUDED_SUFFIXES.some(suffix => trimmed.endsWith(suffix));
+}
+
+// 盒外命中宁可不用（同名异地风险）；无名称相关命中返回 null，绝不退化为纯距离择优。
+export function pickBestMatch(matches = [], core = '') {
+  const inside = matches.filter(match => nameRelevant(match.name, core) && inBounds(match.lng, match.lat));
   if (!inside.length) return null;
   const toCenter = match => distanceMeters(BAIYUN_CENTER.lng, BAIYUN_CENTER.lat, match.lng, match.lat);
   return inside.reduce((best, match) => (toCenter(match) < toCenter(best) ? match : best));
@@ -113,7 +125,7 @@ export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayM
       result = await searchPoiMatches({ name: keyword, key, fetchImpl });
     }
     if (result.status === 'ok') {
-      const match = pickBestMatch(result.matches);
+      const match = pickBestMatch(result.matches, stripBaiyun(keyword) || stripBaiyun(poi?.name));
       if (match) return { status: 'ok', via: `text:${keyword}`, attempts, ...match };
       if (result.matches.length) lastFailure = { status: 'out_of_area', via: `text:${keyword}`, attempts };
     } else if (result.status !== 'not_found') {
@@ -126,7 +138,7 @@ export async function resolvePoiCoordinate({ poi, key, fetchImpl = fetch, delayM
     attempts += 1;
     const around = await searchAround({ keyword: core, key, fetchImpl });
     if (around.status === 'ok') {
-      const match = pickBestMatch(around.matches);
+      const match = pickBestMatch(around.matches, core || stripBaiyun(poi?.name));
       if (match) return { status: 'ok', via: `around:${core}`, attempts, ...match };
       if (around.matches.length) lastFailure = { status: 'out_of_area', via: `around:${core}`, attempts };
     } else if (around.status !== 'not_found') {

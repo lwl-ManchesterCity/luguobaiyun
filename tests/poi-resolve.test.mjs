@@ -18,11 +18,47 @@ test('候选关键词：searchName 优先、去「白云山」前缀、去重', 
 });
 
 test('包围盒择优：盒外命中不用，盒内取离中心最近', () => {
-  const far = { name: 'far', lng: 113.28, lat: 23.15 };
-  const near = { name: 'near', lng: 113.30, lat: 23.18 };
-  const outside = { name: 'outside', lng: 113.62, lat: 23.18 };
-  assert.equal(pickBestMatch([outside, far, near]).name, 'near');
-  assert.equal(pickBestMatch([outside]), null);
+  const far = { name: '野人谷', lng: 113.28, lat: 23.15 };
+  const near = { name: '野人谷', lng: 113.30, lat: 23.18 };
+  const outside = { name: '野人谷(从化)', lng: 113.62, lat: 23.18 };
+  assert.equal(pickBestMatch([outside, far, near], '野人谷').lng, 113.30);
+  assert.equal(pickBestMatch([outside], '野人谷'), null);
+});
+
+test('名称护栏：含核心词但带「店」后缀的分支门店排除，精确命中不受影响', () => {
+  const store = { name: '7-ELEVEn(云萝植物园店)', lng: 113.30, lat: 23.18 };
+  const park = { name: '云萝植物园', lng: 113.28, lat: 23.15 };
+  assert.equal(pickBestMatch([store, park], '云萝植物园').name, '云萝植物园');
+  assert.equal(pickBestMatch([store], '云萝植物园'), null);
+  assert.equal(pickBestMatch([{ name: '摩星岭', lng: 113.30, lat: 23.18 }], '摩星岭').name, '摩星岭');
+});
+
+test('名称护栏：公交站/地铁站类后缀同样排除', () => {
+  assert.equal(pickBestMatch([{ name: '景泰坑(公交站)', lng: 113.28, lat: 23.16 }], '景泰坑'), null);
+  assert.equal(pickBestMatch([{ name: '云萝植物园地铁站', lng: 113.30, lat: 23.18 }], '云萝植物园'), null);
+});
+
+test('名称护栏：山顶公园≠南门；空核心不退化为纯距离择优', () => {
+  const summit = { name: '广州市白云山风景名胜区山顶公园', lng: 113.30, lat: 23.18 };
+  assert.equal(pickBestMatch([summit], '南门'), null);
+  assert.equal(pickBestMatch([summit], ''), null);
+});
+
+test('名称护栏：text/around 命中均无名称相关 → out_of_area，不猜坐标', async () => {
+  const fetchImpl = async () => Response.json({
+    status: '1', pois: [{ name: '7-ELEVEn(云萝植物园店)', location: '113.30,23.18' }],
+  });
+  const result = await resolvePoiCoordinate({ poi: { searchName: '云萝植物园', name: '云萝植物园' }, key: 'k', fetchImpl, ...noPause });
+  assert.equal(result.status, 'out_of_area');
+  assert.equal(result.via, 'around:云萝植物园');
+  assert.equal(result.lng, undefined);
+});
+
+test('名称护栏：关键词去前缀后为空时回落 poi 核心别名', async () => {
+  const fetchImpl = async () => Response.json({ status: '1', pois: [{ name: '野人谷', location: '113.312,23.175' }] });
+  const result = await resolvePoiCoordinate({ poi: { searchName: '白云山', name: '野人谷' }, key: 'k', fetchImpl, ...noPause });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.via, 'text:白云山');
 });
 
 test('searchPoiMatches：同 place/text 契约，保留全部合法命中', async () => {
