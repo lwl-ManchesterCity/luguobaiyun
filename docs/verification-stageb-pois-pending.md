@@ -65,3 +65,10 @@
 ```
 
 全部 12 处就绪（`coordinateSource` 为 `amap-poi` 或作者手动补）后，阶段 B 第 1–6 项正式联调按 `scripts/verify-amap.mjs` 重跑（届时 `/__dev/coords` 的示意坐标锚点应为 0）。
+
+## 6. 点选补坐标已落地（跟进单）
+
+- CLI 失败输出补齐诊断字段：`infocode`/`info`（如有）+ `via`/`attempts`，可区分 `10001`（Key 类）与 `10021`（限频）等根因；`ok`/`cached` 写回契约不变。
+- `POST /functions/v1/app/admin/poi-coordinate`（`x-admin-token` 常量时比较）：校验有限数 + 山界盒（盒外 `out_of_bounds` 拒收），仅 `kind=poi` 可补；云模式更新 `anchors` 表，本地模式同步写回 `data/pois.json`（`coordinateSource='author-pick'`）并从 `/__dev/coords` 摘除示意标记。
+- 管理面板（`?admin=1` → 管理按钮）新增「POI 坐标补写」区：pending 列表 → 去点选（复用落钉交互）→ 保存 → 回执 toast。截图见 `evidence/author-pick/`。
+- 本地 dev 服务器 `ADMIN_TOKEN` 改由作者终端 env 注入（`ADMIN_TOKEN=… node dev/local.mjs <port>`）；未设时维持夹具现状。

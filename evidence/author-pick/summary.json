@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "step": "panel-open",
+      "pendingCount": 6
+    },
+    {
+      "step": "picking-mode",
+      "coordPickActive": true
+    },
+    {
+      "step": "picked",
+      "note": "已点选：113.301760, 23.175030",
+      "saveEnabled": true
+    },
+    {
+      "step": "normal-publish-regression",
+      "confirmTarget": "新自由钉"
+    }
+  ],
+  "pageReds": [],
+  "telemetryReds": 1,
+  "thirdPartyReds": 1
+}
