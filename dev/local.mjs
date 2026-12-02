@@ -16,7 +16,8 @@ async function loadFixtureSeed() {
   try {
     const pois = JSON.parse(await readFile(join(root, 'data/pois.json'), 'utf8'));
     const seedCards = JSON.parse(await readFile(join(root, 'data/seed-cards.json'), 'utf8'));
-    const spots = JSON.parse(await readFile(join(root, 'data/spots.json'), 'utf8')).spots ?? [];
+    let spots = [];
+    try { spots = JSON.parse(await readFile(join(root, 'data/spots.json'), 'utf8')).spots ?? []; } catch { /* 沙箱没有 spots.json */ }
     const anchors = [];
     for (const poi of pois.pois) {
       const coord = poiCoordinate(poi);

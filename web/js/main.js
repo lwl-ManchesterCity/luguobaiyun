@@ -22,6 +22,7 @@ const state = {
   coordPick: null,
   coordPicks: new Map(),
   landmarks: [],
+  lastFocus: null,
 };
 
 function toast(message) {
@@ -160,13 +161,15 @@ async function openThread(anchorId) {
   const anchor = anchorById(anchorId);
   if (!anchor) { toast('这个地点不在了'); return; }
   state.openAnchorId = anchorId;
+  state.lastFocus = document.activeElement;
   $('thread-title').textContent = anchor.name;
-  $('thread-meta').textContent = `${anchor.kind === 'poi' ? '命名景点' : '自由钉'} · ${anchor.cardCount} 条记忆${anchor.coordNote ? ` · ${anchor.coordNote}` : ''}`;
+  $('thread-meta').textContent = `${anchor.kind === 'free' ? '自由钉' : '命名景点'} · ${anchor.cardCount} 条记忆${anchor.coordNote ? ` · ${anchor.coordNote}` : ''}`;
   const list = $('thread-list');
   list.innerHTML = '';
   $('thread-empty').hidden = true;
   $('thread-drawer').hidden = false;
   $('drawer-backdrop').hidden = false;
+  $('thread-close').focus();
   try {
     const cards = await api.cardsByAnchor(anchorId);
     $('thread-empty').hidden = cards.length > 0;
@@ -180,6 +183,9 @@ function closeThread() {
   state.openAnchorId = null;
   $('thread-drawer').hidden = true;
   $('drawer-backdrop').hidden = true;
+  const back = state.lastFocus;
+  state.lastFocus = null;
+  if (back && typeof back.focus === 'function' && document.contains(back)) back.focus();
 }
 
 function openAdminPanel() {

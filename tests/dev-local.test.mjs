@@ -68,7 +68,7 @@ test('dev 服务器：未设 ADMIN_TOKEN 时维持夹具现状（无口令 403�
 test('dev 服务器：author-pick 保存后同步写回沙箱 pois.json，示意标记摘除', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'luguo-dev-'));
   try {
-    for (const sub of ['dev', 'functions', 'data']) {
+    for (const sub of ['dev', 'functions', 'data', 'web/shared']) {
       await cp(join(root, sub), join(dir, sub), { recursive: true });
     }
     // 作者可能已写回真实坐标：沙箱内把目标 POI 重置回 pending，测试与仓库现状解耦
