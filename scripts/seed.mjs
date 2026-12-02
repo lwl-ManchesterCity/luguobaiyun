@@ -16,6 +16,7 @@ async function main() {
   const allowStub = process.argv.includes('--allow-stub');
   const pois = JSON.parse(await readFile(resolve(root, 'data/pois.json'), 'utf8'));
   const seed = JSON.parse(await readFile(resolve(root, 'data/seed-cards.json'), 'utf8'));
+  const spots = JSON.parse(await readFile(resolve(root, 'data/spots.json'), 'utf8')).spots ?? [];
 
   const anchors = [];
   const skipped = [];
@@ -26,6 +27,9 @@ async function main() {
     const lat = real ? poi.lat : poi.stub?.lat;
     if (lng == null || lat == null) { skipped.push(poi.id); continue; }
     anchors.push({ id: poi.id, kind: 'poi', name: poi.name, lng, lat });
+  }
+  for (const spot of spots) {
+    anchors.push({ id: spot.id, kind: 'spot', name: spot.name, lng: spot.lng, lat: spot.lat });
   }
   for (const free of seed.freeAnchors ?? []) {
     anchors.push({ id: free.id, kind: 'free', name: free.name, lng: free.stub.lng, lat: free.stub.lat });

@@ -1,27 +1,98 @@
 {
-  "note": "示例种子卡（isSample=true，前端显示「示例」角标）。语气：山的第一批记忆。全部为虚构示例文案，不含真实人名与可识别信息；作者看效果后通过同一条发布链路替换/补充真实内容。imageFile 待 P2-D2 生成示例插画后填入。",
-  "freeAnchors": [
-    { "id": "a_free_jumao", "name": "山径橘猫", "stub": { "lng": 113.2945, "lat": 23.1685 } },
-    { "id": "a_free_tingzi", "name": "半山亭子", "stub": { "lng": 113.2905, "lat": 23.1745 } }
-  ],
+  "note": "示例种子卡（isSample=true，前端显示「示例」角标）。语气：山的第一批记忆。全部为虚构示例文案，不含真实人名与可识别信息；作者看效果后通过同一条发布链路替换/补充真实内容。imageFile 待 P2-D2 生成示例插画后填入。 说明：演示用的虚构自由钉（山径橘猫、半山亭子）没有真实地点，已按作者要求删除；freeAnchors 保留空数组。",
+  "freeAnchors": [],
   "cards": [
-    { "id": "c_seed_001", "anchorId": "a_moxingling", "text": "凌晨五点爬上来，云海在脚下翻。山记得所有路过的人。", "createdAt": "2026-11-20T05:40:00+08:00" },
-    { "id": "c_seed_002", "anchorId": "a_moxingling", "text": "广州的秋天藏在山顶的风里，凉得刚刚好。", "createdAt": "2026-11-20T17:20:00+08:00" },
-    { "id": "c_seed_003", "anchorId": "a_moxingling", "text": "第一次登顶，腿抖了三天，值。", "createdAt": "2026-11-21T09:10:00+08:00", "imagePrompt": "示例插画：清晨山顶云海与一个小人剪影，扁平暖色" },
-    { "id": "c_seed_004", "anchorId": "a_mingzhulou", "text": "湖边的落羽杉开始变红了，十一月底正是时候。", "createdAt": "2026-11-20T15:00:00+08:00" },
-    { "id": "c_seed_005", "anchorId": "a_mingzhulou", "text": "绕湖走了一圈，鸭子比游客多。", "createdAt": "2026-11-21T10:30:00+08:00" },
-    { "id": "c_seed_006", "anchorId": "a_shandingguangchang", "text": "广场上的风筝比云还高。", "createdAt": "2026-11-20T16:00:00+08:00" },
-    { "id": "c_seed_007", "anchorId": "a_shandingguangchang", "text": "傍晚的灯亮起来，整座城市在脚下摊开。", "createdAt": "2026-11-21T18:45:00+08:00", "imagePrompt": "示例插画：山顶俯瞰城市夜景，深蓝夜色与暖黄灯点" },
-    { "id": "c_seed_008", "anchorId": "a_yerengu", "text": "谷里比外面低两度，夏天来避暑正好。", "createdAt": "2026-11-19T13:00:00+08:00" },
-    { "id": "c_seed_009", "anchorId": "a_longhugang", "text": "岗顶的风大得站不稳，帽子差点飞了。", "createdAt": "2026-11-20T11:20:00+08:00" },
-    { "id": "c_seed_010", "anchorId": "a_guangzhoubeilin", "text": "石碑上的字被苔藓吃掉了一半，时间也在写字。", "createdAt": "2026-11-21T14:10:00+08:00" },
-    { "id": "c_seed_011", "anchorId": "a_huangpodong", "text": "水面平得像一面没擦的镜子，山倒进去就不出来了。", "createdAt": "2026-11-20T08:30:00+08:00" },
-    { "id": "c_seed_012", "anchorId": "a_huangpodong", "text": "环湖栈道适合慢慢走，别赶路。", "createdAt": "2026-11-21T07:50:00+08:00" },
-    { "id": "c_seed_013", "anchorId": "a_yunluo", "text": "温室里的兰花开了，颜色像打翻的调色盘。", "createdAt": "2026-11-19T10:00:00+08:00" },
-    { "id": "c_seed_014", "anchorId": "a_main_entrance", "text": "山门前的木棉掉了一地，红得很认真。", "createdAt": "2026-11-20T09:00:00+08:00" },
-    { "id": "c_seed_015", "anchorId": "a_free_jumao", "text": "半山腰遇到一只橘猫，蹲在石阶中间晒太阳，谁都绕着它走。它才是这条山径的主人。", "createdAt": "2026-11-20T14:30:00+08:00", "imagePrompt": "示例插画：石阶上一只晒太阳的橘猫，山径绿意，扁平插画" },
-    { "id": "c_seed_016", "anchorId": "a_free_jumao", "text": "又见到那只橘猫了，胖了一圈。有人偷偷喂它，山替它保密。", "createdAt": "2026-11-22T15:40:00+08:00" },
-    { "id": "c_seed_017", "anchorId": "a_free_tingzi", "text": "亭子里躲过一场急雨，雨停的时候满山都是水的声音。", "createdAt": "2026-11-21T16:20:00+08:00" },
-    { "id": "c_seed_018", "anchorId": "a_jingtaikeng", "text": "坑口的老榕树气根垂下来，像一道绿色的门帘。", "createdAt": "2026-11-19T11:40:00+08:00" }
+    {
+      "id": "c_seed_001",
+      "anchorId": "a_moxingling",
+      "text": "凌晨五点爬上来，云海在脚下翻。山记得所有路过的人。",
+      "createdAt": "2026-11-20T05:40:00+08:00"
+    },
+    {
+      "id": "c_seed_002",
+      "anchorId": "a_moxingling",
+      "text": "广州的秋天藏在山顶的风里，凉得刚刚好。",
+      "createdAt": "2026-11-20T17:20:00+08:00"
+    },
+    {
+      "id": "c_seed_003",
+      "anchorId": "a_moxingling",
+      "text": "第一次登顶，腿抖了三天，值。",
+      "createdAt": "2026-11-21T09:10:00+08:00",
+      "imagePrompt": "示例插画：清晨山顶云海与一个小人剪影，扁平暖色"
+    },
+    {
+      "id": "c_seed_004",
+      "anchorId": "a_mingzhulou",
+      "text": "湖边的落羽杉开始变红了，十一月底正是时候。",
+      "createdAt": "2026-11-20T15:00:00+08:00"
+    },
+    {
+      "id": "c_seed_005",
+      "anchorId": "a_mingzhulou",
+      "text": "绕湖走了一圈，鸭子比游客多。",
+      "createdAt": "2026-11-21T10:30:00+08:00"
+    },
+    {
+      "id": "c_seed_006",
+      "anchorId": "a_shandingguangchang",
+      "text": "广场上的风筝比云还高。",
+      "createdAt": "2026-11-20T16:00:00+08:00"
+    },
+    {
+      "id": "c_seed_007",
+      "anchorId": "a_shandingguangchang",
+      "text": "傍晚的灯亮起来，整座城市在脚下摊开。",
+      "createdAt": "2026-11-21T18:45:00+08:00",
+      "imagePrompt": "示例插画：山顶俯瞰城市夜景，深蓝夜色与暖黄灯点"
+    },
+    {
+      "id": "c_seed_008",
+      "anchorId": "a_yerengu",
+      "text": "谷里比外面低两度，夏天来避暑正好。",
+      "createdAt": "2026-11-19T13:00:00+08:00"
+    },
+    {
+      "id": "c_seed_009",
+      "anchorId": "a_longhugang",
+      "text": "岗顶的风大得站不稳，帽子差点飞了。",
+      "createdAt": "2026-11-20T11:20:00+08:00"
+    },
+    {
+      "id": "c_seed_010",
+      "anchorId": "a_guangzhoubeilin",
+      "text": "石碑上的字被苔藓吃掉了一半，时间也在写字。",
+      "createdAt": "2026-11-21T14:10:00+08:00"
+    },
+    {
+      "id": "c_seed_011",
+      "anchorId": "a_huangpodong",
+      "text": "水面平得像一面没擦的镜子，山倒进去就不出来了。",
+      "createdAt": "2026-11-20T08:30:00+08:00"
+    },
+    {
+      "id": "c_seed_012",
+      "anchorId": "a_huangpodong",
+      "text": "环湖栈道适合慢慢走，别赶路。",
+      "createdAt": "2026-11-21T07:50:00+08:00"
+    },
+    {
+      "id": "c_seed_013",
+      "anchorId": "a_yunluo",
+      "text": "温室里的兰花开了，颜色像打翻的调色盘。",
+      "createdAt": "2026-11-19T10:00:00+08:00"
+    },
+    {
+      "id": "c_seed_014",
+      "anchorId": "a_main_entrance",
+      "text": "山门前的木棉掉了一地，红得很认真。",
+      "createdAt": "2026-11-20T09:00:00+08:00"
+    },
+    {
+      "id": "c_seed_018",
+      "anchorId": "a_jingtaikeng",
+      "text": "坑口的老榕树气根垂下来，像一道绿色的门帘。",
+      "createdAt": "2026-11-19T11:40:00+08:00"
+    }
   ]
 }

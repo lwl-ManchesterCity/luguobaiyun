@@ -1,5 +1,7 @@
 // 烘焙白云山深色地形图：NASA SRTM 1 弧秒（N23E113）→ web/assets/terrain-baiyun.png
-// 深绿高程配色 + 强阴影 + 远山雾化，配合高德 dark 底图做鸟瞰观感
+// 深绿高程配色 + 强阴影，配合高德 dark 底图做鸟瞰观感。
+// 不要在这张图上再叠「上半幅远山雾」：2D 俯视没有远近，横向渐变就是一条浅色带，
+// 叠到地图上会被读成「大片发白/横条」（旧版行均值 128→44，实测证据见 P2-D4）。
 // 输出按 Web Mercator 对齐高德底图同一 BAIYUN_BOUNDS；DEM 按 GCJ-02 坐标取样，
 // 与高德瓦片的整体偏移一致，无需再做坐标转换。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -82,7 +84,7 @@ function hillshadeAt(sample, x, y, cols, rows, cellMeters) {
   const slope = Math.atan(Math.hypot(dzdx, dzdy));
   const aspect = Math.atan2(dzdx, -dzdy);
   const azimuth = (315 * Math.PI) / 180;
-  const altitude = (45 * Math.PI) / 180;
+  const altitude = (32 * Math.PI) / 180;
   return Math.sin(altitude) * Math.cos(slope)
     + Math.cos(altitude) * Math.sin(slope) * Math.cos(azimuth - aspect);
 }
@@ -163,12 +165,12 @@ async function main() {
     for (let x = 0; x < cols; x++) {
       const h = elevations[y * cols + x];
       const shade = Math.min(1, Math.max(0, hillshadeAt((xx, yy) => elevations[yy * cols + xx], x, y, cols, rows, cellMeters)));
-      const k = 0.38 + 1.02 * shade;
+      // 压低太阳高度角 + 拉大明暗比，让 30m DEM 的圆山也能看出山脊/沟谷。
+      const k = 0.14 + 1.72 * shade;
       const color = paletteColor(h);
-      const fog = Math.max(0, Math.min(1, (0.34 - y / rows) / 0.34)) ** 1.5 * 0.5;
-      for (let c = 0; c < 3; c++) color[c] = color[c] * (1 - fog) + [168, 190, 182][c] * fog;
       const edge = Math.min(x, y, cols - 1 - x, rows - 1 - y);
-      const feather = Math.min(1, edge / 10);
+      // 鸟瞰下四边会露出图片矩形硬边；外圈 90px 渐隐到暗场（2D 默认视野在范围外，看不到）
+      const feather = Math.min(1, edge / 90);
       const alpha = (238 + 17 * Math.min(1, Math.max(0, (h - 10) / 100))) * feather;
       const i = (y * cols + x) * 4;
       native[i] = Math.min(255, color[0] * k);

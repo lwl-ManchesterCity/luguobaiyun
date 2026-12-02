@@ -269,6 +269,8 @@ export function createStubMap() {
     setPicking(on) { container.classList.toggle('picking', on); },
     onPick(cb) { pickCb = cb; },
     onAnchorClick(cb) { anchorCb = cb; },
+    // 非 MapLibre 底图没有可点的景点图层：保留空实现以维持适配器契约。
+    onPlace() {},
     onError() {},
     focusAnchor(id) {
       const anchor = anchors.find(a => a.id === id);

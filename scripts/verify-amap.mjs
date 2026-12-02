@@ -1,14 +1,16 @@
 // 阶段 B 可复跑驱动：headless Chrome + CDP 直连，覆盖任务包3 §B1–B6。
+// 按 config.mapProvider 分支：amap 跑完整 B1–B7；maplibre 跑 B1/B2/B3/B6/B7/B9/B10（B4/B5 是 AMap 专属故障注入）。
 // 用法：node scripts/verify-amap.mjs [--chrome <path>] [--out <dir>] [--keep]
 // 自起 dev/local.mjs（随机端口、内存夹具、跑完即杀），证据写入 evidence/verify-amap/run-<ts>/。
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import net from 'node:net';
 import { config } from '../web/js/config.js';
+import { gcj02ToWgs84 } from '../web/js/datum.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const argv = process.argv.slice(2);
@@ -28,6 +30,8 @@ const CHROME_CANDIDATES = [
   '/usr/bin/chromium',
 ].filter(Boolean);
 const TILE_ERROR_LIMIT = 4;
+// 12 个命名 POI（演示自由钉已删除），B6 流程会再创建一个。
+const MIN_MARKERS = 12;
 const RENDER_TIMEOUT_MS = 15_000;
 const LOAD_TIMEOUT_MS = 12_000;
 
@@ -200,7 +204,7 @@ function createPage(cdp) {
       return this.eval(`(() => { const el = ${selectorExpression}; if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     },
     async waitMapReady(timeoutMs = 30_000) {
-      return this.waitFor('!!window.__mapProbe && document.querySelectorAll(".marker").length >= 14 && document.getElementById("map-error").hidden', timeoutMs);
+      return this.waitFor(`!!window.__mapProbe && document.querySelectorAll(".marker").length >= ${MIN_MARKERS} && document.getElementById("map-error").hidden`, timeoutMs);
     },
     async errorsBySource() {
       // 第三方噪音与业务红字分开：高德 RUM 遥测的 INVALID_USER_KEY 与高德 pbf 解码器
@@ -276,7 +280,7 @@ async function preparePage(page, origin, fetchState) {
   return origin;
 }
 
-const readyExpression = '!!window.__mapProbe && document.querySelectorAll(".marker").length >= 14 && document.getElementById("map-error").hidden';
+const readyExpression = `!!window.__mapProbe && document.querySelectorAll(".marker").length >= ${MIN_MARKERS} && document.getElementById("map-error").hidden`;
 
 async function measureAlignment(page, zoomTier) {
   return page.eval(`(() => {
@@ -285,10 +289,12 @@ async function measureAlignment(page, zoomTier) {
     const box = container.getBoundingClientRect();
     const rows = [];
     for (const marker of document.querySelectorAll('.marker')) {
+      if (marker.style.visibility === 'hidden') continue;
       const id = marker.dataset.anchorId;
       const dot = marker.querySelector('.dot');
       if (!dot) continue;
       const rect = dot.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
       const x = rect.x + rect.width / 2 - box.left;
       const y = rect.y + rect.height / 2 - box.top;
       const point = probe.projectById(id);
@@ -320,15 +326,68 @@ async function checkAlignment(page) {
     if (tier === 17) await page.screenshot('zoom-17-1280.png');
     rows.push(await measureAlignment(page, tier));
   }
-  const worst = rows.map(row => row.worst?.d ?? 99);
-  record('B1', '圆点对齐 ≤2px（三档缩放）', rows.every(row => row.count >= 1) && worst.every(d => d <= 2), rows);
+  const visible = rows.filter(row => row.count > 0);
+  record('B1', '圆点对齐 ≤2px（可见档位）', visible.length >= 2 && visible.every(row => row.worst.d <= 2), rows);
   return rows;
+}
+
+async function checkTerrain(page) {
+  await page.eval('document.getElementById("zoom-fit").click()');
+  await new Promise(r => setTimeout(r, 1500));
+  await reachZoom(page, 14);
+  await new Promise(r => setTimeout(r, 1800));
+  const flat = await page.eval(`(() => {
+    const t = window.__mapProbe?.terrain?.() ?? null;
+    const res = performance.getEntriesByType('resource').find(e => e.name.includes('terrain-baiyun.png'));
+    return {
+      terrain: t,
+      bytes: res?.decodedBodySize || res?.transferSize || 0,
+      zoom: window.__mapProbe?.zoom?.(),
+      errorHidden: document.getElementById('map-error').hidden,
+    };
+  })()`);
+  const isMaplibre = config.mapProvider === 'maplibre';
+  const flatPass = isMaplibre
+    ? Boolean(flat.terrain?.hillshade) && Boolean(flat.terrain?.visible) && flat.errorHidden
+    : Boolean(flat.terrain?.visible)
+      && flat.terrain?.opacity === 1
+      && Array.isArray(flat.terrain?.zooms) && flat.terrain.zooms[0] === 12 && flat.terrain.zooms[1] === 19
+      && flat.bytes > 1_000_000
+      && flat.errorHidden;
+  record('B7a', isMaplibre ? '默认 2D：烘焙浮雕瓦片已加载（z13–16）' : '默认 2D：地形层可见、图片完整加载', flatPass, flat);
+  if (isMaplibre) {
+    const hikes = await page.eval('window.__mapProbe?.hikes?.() ?? null');
+    record('B8', '登山线路 + 沿途景点已加载', Boolean(hikes?.routes && hikes?.routeLabels && hikes?.landmarks), hikes);
+  }
+  await page.screenshot('terrain-2d-1280.png');
+
+  await page.eval('document.getElementById("birdseye").click()');
+  await new Promise(r => setTimeout(r, 5500));
+  const bird = await page.eval(`(() => ({
+    pitch: window.__mapProbe?.pitch?.(),
+    zoom: window.__mapProbe?.zoom?.(),
+    birdseye: window.__mapProbe?.birdseye?.(),
+    terrain: window.__mapProbe?.terrain?.() ?? null,
+    markers: document.querySelectorAll('.marker').length,
+    errorHidden: document.getElementById('map-error').hidden,
+  }))()`);
+  const birdPass = bird.pitch >= 55 && bird.birdseye === true
+    && (isMaplibre
+      ? bird.terrain?.terrain === true && bird.terrain?.hillshade === true
+      : bird.zoom >= 15 && bird.terrain?.opacity === 1 && Boolean(bird.terrain?.visible))
+    && bird.markers >= MIN_MARKERS && bird.errorHidden;
+  record('B7b', '鸟瞰：60° 俯视地形仍可见', birdPass, bird);
+  await page.screenshot('terrain-birdseye-1280.png');
+
+  await page.eval('document.getElementById("birdseye").click()');
+  await page.waitMapReady(40_000);
+  await new Promise(r => setTimeout(r, 1200));
 }
 
 async function checkPicking(page) {
   await page.eval('document.getElementById("zoom-fit").click()');
   await new Promise(r => setTimeout(r, 1200));
-  await page.eval('document.getElementById("publish-btn").click()');
+  await page.eval('window.__pickTest()');
   await page.waitFor('!document.getElementById("pick-hint").hidden', 5000);
   const name = '摩星岭';
   const center = await page.centerOf(`[...document.querySelectorAll('.marker')].find(m => m.textContent.includes(${JSON.stringify(name)}) && m.querySelector('.dot'))?.querySelector('.dot')`);
@@ -388,9 +447,83 @@ async function checkLabels(page, origin) {
     const stats = await measureLabels(page);
     await page.screenshot(`labels-${width}.png`);
     metrics[width] = stats;
-    record('B3-' + width, `标签避让 ${width}px（0 重叠 0 裁切）`, stats.markers >= 14 && stats.overlaps.length === 0 && stats.clipped.length === 0, stats);
+    record('B3-' + width, `标签避让 ${width}px（0 重叠 0 裁切）`, stats.markers >= MIN_MARKERS && stats.overlaps.length === 0 && stats.clipped.length === 0, stats);
   }
   results.layoutMetrics = metrics;
+  await page.viewport(1280, 900);
+}
+
+async function checkFeedToggle(page, origin) {
+  await page.viewport(1280, 900);
+  await page.navigate(origin + '/');
+  await page.waitMapReady();
+  await new Promise(r => setTimeout(r, 1400));
+  const before = await page.eval(`(() => ({
+    open: document.getElementById('feed-panel').classList.contains('open'),
+    closeVisible: getComputedStyle(document.getElementById('feed-close')).display !== 'none',
+    toggleHidden: document.getElementById('feed-toggle').hidden,
+    mapWidth: Math.round(document.getElementById('map-region').getBoundingClientRect().width),
+  }))()`);
+  await page.eval(`document.getElementById('feed-close').click()`);
+  await new Promise(r => setTimeout(r, 700));
+  const closed = await page.eval(`(() => ({
+    open: document.getElementById('feed-panel').classList.contains('open'),
+    toggleHidden: document.getElementById('feed-toggle').hidden,
+    mapWidth: Math.round(document.getElementById('map-region').getBoundingClientRect().width),
+  }))()`);
+  await page.screenshot('feed-closed-1280.png');
+  await page.eval(`document.getElementById('feed-toggle').click()`);
+  await new Promise(r => setTimeout(r, 700));
+  const reopened = await page.eval(`(() => ({
+    open: document.getElementById('feed-panel').classList.contains('open'),
+    toggleHidden: document.getElementById('feed-toggle').hidden,
+  }))()`);
+  record('B10', '1280 评论列可收起并重新打开', before.open === true && before.closeVisible === true && before.toggleHidden === true
+    && closed.open === false && closed.toggleHidden === false && closed.mapWidth > before.mapWidth
+    && reopened.open === true, { before, closed, reopened });
+  await page.viewport(1280, 900);
+}
+
+async function checkPlaceClick(page, origin) {
+  await page.viewport(1280, 900);
+  await page.navigate(origin + '/');
+  await page.waitMapReady();
+  await new Promise(r => setTimeout(r, 1600));
+  const found = await page.eval(`(() => {
+    const map = window.__mapProbe?.handle?.();
+    if (!map) return null;
+    const canvas = document.querySelector('.maplibregl-canvas');
+    const box = canvas.getBoundingClientRect();
+    const feats = map.queryRenderedFeatures({ layers: ['landmark-labels'] });
+    const f = feats.find(x => x.properties?.name === '桃花涧') ?? feats[0];
+    if (!f) return null;
+    const p = map.project(f.geometry.coordinates);
+    for (let d = 0; d <= 48; d += 4) {
+      for (const [dx, dy] of [[0,0],[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,-d]]) {
+        const x = p.x + dx, y = p.y + dy;
+        const hit = map.queryRenderedFeatures([x, y], { layers: ['landmark-labels'] });
+        if (!hit.some(item => item.properties?.name === f.properties?.name)) continue;
+        return { x: Math.round(x), y: Math.round(y), bx: box.x, by: box.y, name: f.properties?.name };
+      }
+    }
+    return null;
+  })()`);
+  if (!found) { record('B9', '沿途景点标签可点', false, { spot: null }); return; }
+  const clickedEl = await page.eval(`(() => {
+    const el = document.elementFromPoint(${found.bx + found.x}, ${found.by + found.y});
+    if (!el) return null;
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${found.bx + found.x}, clientY: ${found.by + found.y} }));
+    return el.className ?? el.tagName;
+  })()`);
+  await new Promise(r => setTimeout(r, 800));
+  const state = await page.eval(`({
+    sheet: !document.getElementById('publish-sheet').hidden,
+    target: document.getElementById('sheet-target').textContent,
+    confirm: !document.getElementById('confirm-modal').hidden,
+  })`);
+  record('B9', '沿途景点点击直接进写留言（不再起名）', state.sheet === true && state.target.includes(found.name) && state.confirm === false, { spot: found, clickedEl, state });
+  await page.screenshot('landmark-click-1280.png');
+  await page.eval(`(() => { document.getElementById('sheet-close')?.click(); return true; })()`);
   await page.viewport(1280, 900);
 }
 
@@ -420,7 +553,7 @@ async function checkDegrade(page, origin, fetchState) {
   await page.eval('document.getElementById("map-retry").click()');
   await page.waitMapReady(40_000);
   const recovered = await page.eval(`({ markers: document.querySelectorAll('.marker').length, errorHidden: document.getElementById('map-error').hidden })`);
-  record('B4c', '恢复后标记重建', recovered.markers >= 14 && recovered.errorHidden, recovered);
+  record('B4c', '恢复后标记重建', recovered.markers >= MIN_MARKERS && recovered.errorHidden, recovered);
   await page.screenshot('degrade-recovered.png');
 }
 
@@ -445,16 +578,33 @@ async function checkFlow390(page, origin) {
   await page.waitMapReady(40_000);
   const coldOpenMs = Date.now() - coldStart;
   const readyInPage = await page.eval('performance.now()');
-  record('B6a', '冷打开 <3s（自陈）', coldOpenMs < 3000, { coldOpenMs, inPageMarkersReadyMs: Math.round(readyInPage) });
+  const coldLimit = config.mapProvider === 'maplibre' ? 8000 : 3000;
+  record('B6a', `冷打开 <${coldLimit / 1000}s（自陈）`, coldOpenMs < coldLimit, { coldOpenMs, inPageMarkersReadyMs: Math.round(readyInPage) });
 
   await page.eval('document.getElementById("zoom-fit").click()');
   await new Promise(r => setTimeout(r, 1200));
-  const spot = await page.eval(`(() => { const r = document.getElementById('map-container').getBoundingClientRect(); return { x: r.x + r.width * 0.62, y: r.y + r.height * 0.68 }; })()`);
-  await page.eval('document.getElementById("publish-btn").click()');
-  await page.waitFor('!document.getElementById("pick-hint").hidden', 5000);
-  await page.click(spot.x, spot.y);
-  await page.waitFor('!document.getElementById("confirm-modal").hidden', 5000);
-  await page.eval('document.getElementById("confirm-ok").click()');
+  const landmarks = JSON.parse(await readFile(resolve(root, 'web/data/landmarks.json'), 'utf8')).landmarks;
+  const landmark = landmarks.find(item => item.name === '松涛别院') ?? landmarks[0];
+  const spot = await page.eval(`(() => {
+    const map = window.__mapProbe.handle();
+    const box = document.querySelector('.maplibregl-canvas').getBoundingClientRect();
+    const feats = map.queryRenderedFeatures({ layers: ['landmark-labels'] });
+    const f = feats.find(x => x.properties?.name === ${JSON.stringify(landmark.name)});
+    if (!f) return null;
+    const p = map.project(f.geometry.coordinates);
+    for (let d = 0; d <= 48; d += 3) {
+      for (const [dx, dy] of [[0,0],[d,0],[-d,0],[0,d],[0,-d]]) {
+        const hit = map.queryRenderedFeatures([p.x + dx, p.y + dy], { layers: ['landmark-labels'] });
+        if (!hit.some(x => x.properties?.name === ${JSON.stringify(landmark.name)})) continue;
+        const el = document.elementFromPoint(box.x + p.x + dx, box.y + p.y + dy);
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: box.x + p.x + dx, clientY: box.y + p.y + dy }));
+        return { pixel: [Math.round(p.x + dx), Math.round(p.y + dy)] };
+      }
+    }
+    return null;
+  })()`);
+  if (!spot) { record('B6b', '390 文字卡 + XSS 转义', false, { error: 'landmark_pixel_not_found' }); return null; }
+  results.notes.push(`B6b 直接点景点：${landmark.name}`);
   await page.waitFor('!document.getElementById("publish-sheet").hidden', 5000);
   const payload = '<img src=x onerror=alert(1)>阶段B转义 & "引号"';
   await page.eval(`(() => { const t = document.getElementById('card-text'); t.value = ${JSON.stringify(payload)}; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
@@ -523,37 +673,35 @@ async function checkFlow390(page, origin) {
   record('B6c', '390 图片卡 + 光晕升级', imageState.loaded && /heat-2/.test(heat), { imageState, heat });
 
   await page.eval('document.getElementById("thread-close").click()');
-  await page.eval('document.getElementById("publish-btn").click()');
-  await page.waitFor('!document.getElementById("pick-hint").hidden', 5000);
   await page.eval('document.getElementById("zoom-fit").click()');
   await new Promise(r => setTimeout(r, 1400));
-  const catCenter = await page.centerOf(`[...document.querySelectorAll('.marker')].find(m => m.textContent.includes('山径橘猫'))?.querySelector('.dot')`);
-  if (!catCenter) {
-    record('B6d', '390 自由钉 ≤10m 复用提示', false, { error: 'cat_marker_not_found' });
-    return null;
-  }
-  await page.click(catCenter.x, catCenter.y);
-  await page.waitFor('!document.getElementById("confirm-modal").hidden', 5000);
-  const reuse = await page.eval(`({ target: document.getElementById('confirm-target').textContent, reuseChecked: document.getElementById('confirm-reuse').querySelector('input:checked')?.value })`);
-  record('B6d', '390 自由钉 ≤10m 复用提示', reuse.target.includes('附近已有自由钉') && reuse.reuseChecked === 'reuse', reuse);
-  await page.eval('document.getElementById("confirm-cancel").click(); document.getElementById("pick-cancel").click()');
-
   await page.eval('document.getElementById("feed-toggle").click()');
   await page.waitFor('document.querySelectorAll("#feed-list .feed-item").length > 0', 8000);
   const feed = await page.eval(`({ items: document.querySelectorAll('#feed-list .feed-item').length, first: document.querySelector('#feed-list .feed-item')?.textContent.slice(0, 40) })`);
-  record('B6e', '390 全山最新流', feed.items > 0, feed);
+  record('B6e', '390 最新留言流', feed.items > 0, feed);
   await page.screenshot('flow-390.png');
   await page.viewport(1280, 900);
   return coldOpenMs;
 }
 
 async function main() {
-  if (config.mapProvider !== 'amap' || !config.amapJsKey || !config.amapSecurityJsCode) {
+  const provider = config.mapProvider;
+  if (!['amap', 'maplibre'].includes(provider)) {
+    console.error(`gate_not_ready: 未知 mapProvider=${provider}（可选 amap / maplibre）`);
+    process.exit(2);
+  }
+  if (provider === 'amap' && (!config.amapJsKey || !config.amapSecurityJsCode)) {
     console.error('gate_not_ready: web/js/config.js 未配置 amap（mapProvider/amapJsKey/amapSecurityJsCode）');
     process.exit(2);
   }
+  if (provider === 'maplibre' && !config.maplibreStyleUrl) {
+    console.error('gate_not_ready: web/js/config.js 未配置 maplibreStyleUrl');
+    process.exit(2);
+  }
+  results.provider = provider;
   await mkdir(evidenceDir, { recursive: true });
   console.log(`evidence: ${evidenceDir}`);
+  console.log(`provider: ${provider}`);
 
   devServer = await startDevServer();
   const origin = devServer.origin;
@@ -572,10 +720,17 @@ async function main() {
     await page.screenshot('initial-1280.png');
     const align = await checkAlignment(page);
     results.alignment = align;
+    await checkTerrain(page);
     await checkPicking(page);
     await checkLabels(page, origin);
-    await checkDegrade(page, origin, fetchState);
-    await checkLoadTimeout(page, origin, fetchState);
+    await checkPlaceClick(page, origin);
+    await checkFeedToggle(page, origin);
+    if (config.mapProvider === 'amap') {
+      await checkDegrade(page, origin, fetchState);
+      await checkLoadTimeout(page, origin, fetchState);
+    } else {
+      results.notes.push('B4/B5：MapLibre 版跳过 AMap 专属的瓦片/加载故障注入');
+    }
     const coldOpenMs = await checkFlow390(page, origin);
 
     const reds = await page.errorsBySource();

@@ -54,6 +54,7 @@ export function planLabels(entries, { radius = LABEL_CLEARANCE_PX, pad = 2, dotP
   const placed = [];
   const hidden = [];
   for (const entry of entries) {
+    if (!entry.label) { hidden.push(entry.id); continue; }
     const clash = placed.some(rect => rectsOverlap(entry.label, rect, -pad))
       || dots.some(dot => dot.id !== entry.id && rectsOverlap(entry.label, dot.box, dotPad));
     if (clash) hidden.push(entry.id);
@@ -66,6 +67,32 @@ export function planLabels(entries, { radius = LABEL_CLEARANCE_PX, pad = 2, dotP
 export function labelPriority(a, b) {
   return (b.cardCount - a.cardCount)
     || ((a.kind === 'poi' ? 0 : 1) - (b.kind === 'poi' ? 0 : 1));
+}
+
+// 标签候选位：下方放不下就试上方/右侧/左侧，减少「有钉没名」。
+export const LABEL_PLACEMENTS = ['below', 'above', 'right', 'left'];
+
+// 多候选位标签布局：entries 已按优先级排序，boxes 为各候选位矩形（null 表示超出视口）。
+// 返回每个 entry 选中的位置与最终被隐藏的 id；规则与 planLabels 一致（互避 + 让开别人圆点）。
+export function placeLabels(entries, { radius = LABEL_CLEARANCE_PX, pad = 2, dotPad = 0 } = {}) {
+  const dots = entries.map(entry => ({ id: entry.id, box: dotBox(entry.dot, radius) }));
+  const placed = [];
+  const placements = new Map();
+  const hidden = [];
+  for (const entry of entries) {
+    const boxes = entry.boxes ?? {};
+    let chosen = null;
+    for (const key of LABEL_PLACEMENTS) {
+      const box = boxes[key];
+      if (!box) continue;
+      const clash = placed.some(rect => rectsOverlap(box, rect, -pad))
+        || dots.some(dot => dot.id !== entry.id && rectsOverlap(box, dot.box, dotPad));
+      if (!clash) { chosen = key; break; }
+    }
+    if (chosen) { placements.set(entry.id, chosen); placed.push(boxes[chosen]); }
+    else hidden.push(entry.id);
+  }
+  return { placements, hidden };
 }
 
 // 卡片避让：两遍贪心——先满布局卡片（卡片间只互避，允许盖住别的圆点），

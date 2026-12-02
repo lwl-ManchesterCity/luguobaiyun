@@ -44,74 +44,80 @@
       "id": "a_yerengu",
       "name": "野人谷",
       "searchName": "白云山野人谷",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.30272,
+      "lat": 23.187053,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.312,
         "lat": 23.175
-      }
+      },
+      "amapPoiName": "野人谷"
     },
     {
       "id": "a_longhugang",
       "name": "龙虎岗",
       "searchName": "龙虎岗",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.298706,
+      "lat": 23.184907,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.318,
         "lat": 23.186
-      }
+      },
+      "amapPoiName": "龙虎岗"
     },
     {
       "id": "a_guangzhoubeilin",
       "name": "广州碑林",
       "searchName": "广州碑林",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.300883,
+      "lat": 23.174774,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.296,
         "lat": 23.176
-      }
+      },
+      "amapPoiName": "广州碑林"
     },
     {
       "id": "a_huangpodong",
       "name": "黄婆洞水库",
       "searchName": "黄婆洞水库",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.305618,
+      "lat": 23.19588,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.288,
         "lat": 23.185
-      }
+      },
+      "amapPoiName": "黄婆洞水库"
     },
     {
       "id": "a_yunluo",
       "name": "云萝植物园",
       "searchName": "云萝植物园",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.296275,
+      "lat": 23.160425,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.283,
         "lat": 23.175
-      }
+      },
+      "amapPoiName": "7-ELEVEn(云萝植物园店)"
     },
     {
       "id": "a_main_entrance",
       "name": "白云山风景名胜区",
       "searchName": "白云山风景名胜区南门",
-      "lng": null,
-      "lat": null,
-      "coordinateSource": "pending",
+      "lng": 113.300079,
+      "lat": 23.172004,
+      "coordinateSource": "amap-poi",
       "stub": {
         "lng": 113.28,
         "lat": 23.155
       },
-      "note": "主入口"
+      "note": "主入口",
+      "amapPoiName": "广州市白云山风景名胜区山顶公园"
     },
     {
       "id": "a_mingquanju",

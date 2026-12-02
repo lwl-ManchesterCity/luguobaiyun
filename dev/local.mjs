@@ -16,6 +16,7 @@ async function loadFixtureSeed() {
   try {
     const pois = JSON.parse(await readFile(join(root, 'data/pois.json'), 'utf8'));
     const seedCards = JSON.parse(await readFile(join(root, 'data/seed-cards.json'), 'utf8'));
+    const spots = JSON.parse(await readFile(join(root, 'data/spots.json'), 'utf8')).spots ?? [];
     const anchors = [];
     for (const poi of pois.pois) {
       const coord = poiCoordinate(poi);
@@ -24,6 +25,12 @@ async function loadFixtureSeed() {
       anchors.push({
         id: poi.id, kind: 'poi', name: poi.name, lng: String(coord.lng), lat: String(coord.lat),
         status: 'active', created_at: new Date(Date.now() - 30 * 86400_000).toISOString(), card_count: 0,
+      });
+    }
+    for (const spot of spots) {
+      anchors.push({
+        id: spot.id, kind: 'spot', name: spot.name, lng: String(spot.lng), lat: String(spot.lat),
+        status: 'active', created_at: new Date(Date.now() - 25 * 86400_000).toISOString(), card_count: 0,
       });
     }
     for (const free of seedCards.freeAnchors ?? []) {

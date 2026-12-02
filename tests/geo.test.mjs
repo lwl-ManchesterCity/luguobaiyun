@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceMeters, snapRadiusMeters, resolveTarget, inBounds, BAIYUN_BOUNDS } from '../functions/geo.mjs';
+import { distanceMeters, snapRadiusMeters, resolveTarget, inBounds, BAIYUN_BOUNDS, nearestPlace, LANDMARK_SNAP_METERS } from '../functions/geo.mjs';
 
 test('haversine：已知距离近似正确', () => {
   const d = distanceMeters(113.2987, 23.1823, 113.2987, 23.1833);
@@ -52,4 +52,22 @@ test('边界：只接受白云山范围', () => {
   assert.ok(!inBounds(NaN, 23.18));
   assert.equal(resolveTarget({ lng: 113.10, lat: 23.18, zoom: 15, anchors: [] }).type, 'out_of_bounds');
   assert.ok(BAIYUN_BOUNDS.maxLng > BAIYUN_BOUNDS.minLng);
+});
+test('景点吸附：取半径内最近的一个，超出半径返回 null', () => {
+  const places = [
+    { name: 'A', lng: 113.29, lat: 23.18 },
+    { name: 'B', lng: 113.30, lat: 23.18 },
+  ];
+  const hit = nearestPlace(places, 113.2995, 23.18, 300);
+  assert.equal(hit.name, 'B');
+  assert.ok(hit.distance < 100);
+  assert.equal(nearestPlace(places, 113.25, 23.18, 300), null);
+  assert.equal(nearestPlace([{ name: 'X', lng: NaN, lat: 23 }], 113.29, 23.18, LANDMARK_SNAP_METERS), null);
+});
+
+test('官方沿途景点（spot）与 POI 一样会吸附', () => {
+  const spot = { id: 'a_spot01', kind: 'spot', lng: 113.3, lat: 23.18 };
+  const result = resolveTarget({ lng: 113.3001, lat: 23.1801, zoom: 16, anchors: [spot] });
+  assert.equal(result.type, 'poi');
+  assert.equal(result.anchorId, 'a_spot01');
 });

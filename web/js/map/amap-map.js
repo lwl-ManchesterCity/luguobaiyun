@@ -10,16 +10,22 @@ const LOAD_TIMEOUT_MS = 12000;
 const RENDER_TIMEOUT_MS = 15000;
 const TILE_ERROR_LIMIT = 4;
 const CLICK_DEDUPE_MS = 120;
+// 单张 1600px 图覆盖 0.08°≈8.2km，约 5m/px；放到 16 级以上就是硬拉伸，
+// 30m DEM 只会更糊。所以 15.5 级后开始淡出，17 级交给 dark 底图。
+const TERRAIN_FADE_START = 15.5;
+const TERRAIN_FADE_END = 17;
+
+export function terrainOpacityForZoom(zoom) {
+  if (!Number.isFinite(zoom) || zoom <= TERRAIN_FADE_START) return 1;
+  if (zoom >= TERRAIN_FADE_END) return 0;
+  return (TERRAIN_FADE_END - zoom) / (TERRAIN_FADE_END - TERRAIN_FADE_START);
+}
 // NASA SRTM 30m 烘焙地形（深绿），脚本 scripts/build-terrain.mjs；与 BAIYUN_BOUNDS 同 bounds。
 const TERRAIN_URL = '/assets/terrain-baiyun.png';
 const MAP_STYLE = 'amap://styles/dark';
 const BIRDSEYE_PITCH = 60;
-// 主脊示意线（装饰，非真实轨迹）：云台花园—摩星岭—北缘
-const RIDGE_PATH = [
-  [113.3052, 23.1505], [113.3041, 23.1575], [113.3028, 23.1645],
-  [113.3017, 23.1712], [113.3008, 23.1790], [113.3010, 23.1855], [113.3028, 23.1920],
-];
-
+// 鸟瞰时地面在透视里会被压扁；保持至少 15 级，避免整座山缩成中间一小块。
+const BIRDSEYE_MIN_ZOOM = 15;
 // 坐标一律 GCJ-02 原样透传：高德底图、POI 搜索、落钉落库同一坐标系，不做任何转换。
 export function buildAmapScriptUrl(key, version = AMAP_VERSION) {
   return `https://webapi.amap.com/maps?v=${version}&key=${encodeURIComponent(key)}`;
@@ -77,6 +83,7 @@ export function createAmapMap(config = {}) {
   let hitRects = new Map();
   let terrainLayer = null;
   let birdseye = false;
+  let flatView = null;
   let view = null;
   const markers = new Map();
   const contents = new Map();
@@ -260,25 +267,38 @@ export function createAmapMap(config = {}) {
     requestAnimationFrame(() => { layoutQueued = false; layoutOverlays(); });
   }
 
+  let terrainOpacity = -1;
+  function syncTerrain() {
+    if (!terrainLayer) return;
+    const next = terrainOpacityForZoom(zoomNow());
+    if (next === terrainOpacity) return;
+    terrainOpacity = next;
+    terrainLayer.setOpacity?.(next);
+  }
+
   function ensureTerrainLayer() {
     if (terrainLayer) return terrainLayer;
-    terrainLayer = new AMap.ImageLayer({
+    const layer = new AMap.ImageLayer({
       url: TERRAIN_URL,
       bounds: new AMap.Bounds(
         [BAIYUN_BOUNDS.minLng, BAIYUN_BOUNDS.minLat],
         [BAIYUN_BOUNDS.maxLng, BAIYUN_BOUNDS.maxLat],
       ),
       zooms: [ZOOM_MIN, ZOOM_MAX],
+      visible: true,
+      opacity: terrainOpacityForZoom(zoomNow()),
       zIndex: 10,
     });
-    return terrainLayer;
-  }
-
-  function addRidge() {
-    const stroke = { lineJoin: 'round', lineCap: 'round' };
-    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: 'rgba(140,215,250,0.16)', strokeWeight: 34, strokeOpacity: 0.9, zIndex: 30, ...stroke }));
-    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: 'rgba(190,235,255,0.62)', strokeWeight: 12, strokeOpacity: 0.95, zIndex: 31, ...stroke }));
-    map.add(new AMap.Polyline({ path: RIDGE_PATH, strokeColor: '#eaf9ff', strokeWeight: 2.8, strokeOpacity: 1, zIndex: 32, ...stroke }));
+    // 图片异步解码完成后主动补一次 show/sync：慢网络下偶发首帧没有地形纹理。
+    // 回调可能晚于 destroy/切换，先确认这一层仍是当前层。
+    layer.on?.('complete', () => {
+      if (terrainLayer !== layer) return;
+      layer.show?.();
+      syncTerrain();
+    });
+    terrainLayer = layer;
+    terrainOpacity = terrainOpacityForZoom(zoomNow());
+    return layer;
   }
 
   // 雾与暗角只压在底图上：插入 .amap-layers（z-index 60），低于高德 marker 容器（120），卡片与标签不受影响。
@@ -298,11 +318,19 @@ export function createAmapMap(config = {}) {
     const lng = num(center, 'getLng'), lat = num(center, 'getLat');
     // 视野已离开白云山时，鸟瞰直接回到全山（作者常在地图被拖走后找山）
     const refit = birdseye && !inBounds(lng, lat);
-    view = { lng, lat, zoom: map.getZoom() };
+    if (birdseye) {
+      flatView = { lng, lat, zoom: map.getZoom() };
+      view = { lng, lat, zoom: Math.max(map.getZoom(), BIRDSEYE_MIN_ZOOM) };
+    } else {
+      // 回 2D 保持当前中心（可能在鸟瞰里拖过），缩放回到进入鸟瞰前的档位
+      view = { lng, lat, zoom: flatView?.zoom ?? map.getZoom() };
+      flatView = null;
+    }
     clearMarkers();
     map.destroy();
     map = null;
     terrainLayer = null;
+    terrainOpacity = -1;
     buildMap(birdseye ? '3D' : '2D');
     if (refit) {
       const bounds = poiBounds(anchors);
@@ -375,16 +403,25 @@ export function createAmapMap(config = {}) {
       mapStyle: MAP_STYLE,
       viewMode,
       pitch: viewMode === '3D' ? BIRDSEYE_PITCH : 0,
+      // 注：2.0 的 skyColor / SkyLayer 在当前构建里不改变画布天空（实测无效果），
+      // 天际线由 styles.css 的 .map-atmos 深色渐变压住。
       zooms: [ZOOM_MIN, ZOOM_MAX],
     });
-    map.on('complete', () => { stopWatch(); layoutOverlays(); firstPaint.settle?.resolve(); });
-    map.on('zoomend', layoutOverlays);
+    map.on('complete', () => {
+      stopWatch();
+      // 首屏完成后强制再确认一次地形层可见/透明度：慢显卡下 ImageLayer 偶发不参与首帧
+      terrainLayer?.show?.();
+      terrainOpacity = -1;
+      syncTerrain();
+      layoutOverlays();
+      firstPaint.settle?.resolve();
+    });
+    map.on('zoomend', () => { syncTerrain(); layoutOverlays(); });
     map.on('moveend', layoutOverlays);
     map.on('mapmove', queueLayout);
     map.on('click', handleClick);
     renderMarkers();
     map.add(ensureTerrainLayer());
-    addRidge();
     ensureAtmosphere();
     container.classList.toggle('is-birdseye', birdseye);
   }
@@ -403,6 +440,12 @@ export function createAmapMap(config = {}) {
         centers: () => centers(),
         pitch: () => map?.getPitch?.() ?? 0,
         birdseye: () => birdseye,
+        terrain: () => (terrainLayer ? {
+          url: TERRAIN_URL,
+          opacity: terrainLayer.getOpacity?.() ?? null,
+          zooms: terrainLayer.getZooms?.() ?? null,
+          visible: terrainLayer.getVisible?.() ?? null,
+        } : null),
       };
     }
     await firstPaint.promise;
@@ -458,6 +501,8 @@ export function createAmapMap(config = {}) {
     },
     onPick(cb) { pickCb = cb; },
     onAnchorClick(cb) { anchorCb = cb; },
+    // 非 MapLibre 底图没有可点的景点图层：保留空实现以维持适配器契约。
+    onPlace() {},
     onError(cb) { errorCb = cb; },
     focusAnchor(id) {
       const anchor = anchors.find(a => a.id === id);
@@ -475,7 +520,9 @@ export function createAmapMap(config = {}) {
       map?.destroy();
       map = null;
       terrainLayer = null;
+      terrainOpacity = -1;
       birdseye = false;
+      flatView = null;
       container?.classList.remove('is-birdseye');
       if (window.__mapProbe) delete window.__mapProbe;
     },

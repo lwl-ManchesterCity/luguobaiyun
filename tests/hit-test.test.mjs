@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HIT_RADIUS_PX, LABEL_CLEARANCE_PX, dotBox, labelPriority, nearestCenter, nearestId, planLabels, rectsOverlap, resolvePointer,
+  HIT_RADIUS_PX, LABEL_CLEARANCE_PX, LABEL_PLACEMENTS, dotBox, labelPriority, nearestCenter, nearestId, placeLabels, planLabels, rectsOverlap, resolvePointer,
 } from '../web/js/map/hit-test.js';
-import { createAmapMap, buildAmapScriptUrl, applySecurityConfig, poiBounds } from '../web/js/map/amap-map.js';
+import { createAmapMap, buildAmapScriptUrl, applySecurityConfig, poiBounds, terrainOpacityForZoom } from '../web/js/map/amap-map.js';
+import { createMaplibreMap } from '../web/js/map/maplibre-map.js';
 import { createStubMap } from '../web/js/map/stub-map.js';
 import { BAIYUN_BOUNDS, clampZoom } from '../web/js/geo.js';
 
@@ -91,6 +92,15 @@ test('标签避让：压住别人圆点热区就隐藏，只压自己不算', ()
   assert.deepEqual(planLabels([own, far]), []);
 });
 
+test('标签避让：没有标签矩形的 entry 直接隐藏，不抛异常', () => {
+  const rect = { left: 10, right: 50, top: 10, bottom: 26 };
+  const entries = [
+    { id: 'a', label: null, dot: { x: 0, y: 0 } },
+    { id: 'b', label: rect, dot: { x: 100, y: 100 } },
+  ];
+  assert.deepEqual(planLabels(entries), ['a']);
+});
+
 test('标签避让：优先级高的先占位，后来的让路', () => {
   const a = { id: 'a', cardCount: 3, kind: 'poi' };
   const b = { id: 'b', cardCount: 5, kind: 'free' };
@@ -122,10 +132,23 @@ test('amap fitBounds：按 POI 集合取包围盒，无 POI 退回白云山范�
   });
 });
 
-test('适配器契约：stub 与 amap 暴露同一组方法', () => {
+test('地形层淡出：默认 14 级全显，15.5 级后渐隐，17 级交给底图', () => {
+  assert.equal(terrainOpacityForZoom(12), 1);
+  assert.equal(terrainOpacityForZoom(14), 1);
+  assert.equal(terrainOpacityForZoom(15.5), 1);
+  assert.ok(Math.abs(terrainOpacityForZoom(16.25) - 0.5) < 1e-9);
+  assert.equal(terrainOpacityForZoom(17), 0);
+  assert.equal(terrainOpacityForZoom(18), 0);
+  // 非法输入按全显处理，避免 NaN 把图层整个弄透明
+  assert.equal(terrainOpacityForZoom(NaN), 1);
+});
+
+test('适配器契约：stub / amap / maplibre 暴露同一组方法', () => {
   const stub = Object.keys(createStubMap()).sort();
   const amap = Object.keys(createAmapMap({ amapJsKey: 'k' })).sort();
+  const maplibre = Object.keys(createMaplibreMap({})).sort();
   assert.deepEqual(amap, stub);
+  assert.deepEqual(maplibre, stub);
   assert.ok(stub.includes('init') && stub.includes('setAnchors') && stub.includes('onError'));
 });
 
@@ -140,4 +163,43 @@ test('amap 加载：脚本地址带 v2.0 与 key，securityJsCode 注入作用�
   assert.equal(applySecurityConfig(scope, 'sc'), true);
   assert.deepEqual(scope._AMapSecurityConfig, { other: 1, securityJsCode: 'sc' });
   assert.equal(applySecurityConfig({}, ''), false);
+});
+
+test('多候选位：下方被占就换上方，不直接隐藏', () => {
+  const box = (left, top) => ({ left, right: left + 40, top, bottom: top + 16 });
+  const a = { id: 'a', dot: { x: 100, y: 100 }, boxes: { below: box(80, 110) } };
+  const b = {
+    id: 'b', dot: { x: 100, y: 90 },
+    boxes: { below: box(80, 100), above: box(80, 64), right: box(120, 82), left: box(40, 82) },
+  };
+  const { placements, hidden } = placeLabels([a, b]);
+  assert.deepEqual(hidden, []);
+  assert.equal(placements.get('a'), 'below');
+  assert.equal(placements.get('b'), 'above');
+});
+
+test('多候选位：四个位置都被占才隐藏', () => {
+  const box = { left: 80, right: 120, top: 110, bottom: 126 };
+  const a = { id: 'a', dot: { x: 100, y: 100 }, boxes: { below: box } };
+  const b = { id: 'b', dot: { x: 100, y: 100 }, boxes: { below: box, above: box, right: box, left: box } };
+  const { placements, hidden } = placeLabels([a, b]);
+  assert.deepEqual(hidden, ['b']);
+  assert.equal(placements.has('b'), false);
+});
+
+test('多候选位：boxes 为 null 的候选位直接跳过', () => {
+  const box = { left: 80, right: 120, top: 110, bottom: 126 };
+  const entry = { id: 'a', dot: { x: 100, y: 100 }, boxes: { below: null, above: box, right: null, left: null } };
+  const { placements, hidden } = placeLabels([entry]);
+  assert.deepEqual(hidden, []);
+  assert.equal(placements.get('a'), 'above');
+  assert.deepEqual(LABEL_PLACEMENTS, ['below', 'above', 'right', 'left']);
+});
+
+test('多候选位：仍要让开别人的可见圆点', () => {
+  const box = { left: 80, right: 120, top: 110, bottom: 126 };
+  const a = { id: 'a', dot: { x: 130, y: 118 }, boxes: { below: { left: 300, right: 340, top: 300, bottom: 316 } } };
+  const b = { id: 'b', dot: { x: 100, y: 100 }, boxes: { below: { ...box, left: 90, right: 130 }, above: null, right: null, left: null } };
+  const { hidden } = placeLabels([a, b]);
+  assert.deepEqual(hidden, ['b']);
 });

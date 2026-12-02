@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>路过 · 白云山 —— 一座山的空间留言板</title>
-<meta name="description" content="白云山上每个地点都是一条线程。任何路过的人，都能点地图留一条内容。山记得所有路过的人。">
+<meta name="description" content="白云山上每个地点都是一条线程。任何路过的人，都能点地图写留言。山记得所有路过的人。">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L12 8 L18 18 L22 12 L30 26 Z' fill='%23e8963c'/%3E%3C/svg%3E">
 </head>
@@ -16,38 +16,39 @@
   </div>
   <div class="topbar-actions">
     <span id="local-chip" class="chip chip-local" hidden>本地演示</span>
-    <button id="feed-toggle" class="btn btn-ghost" type="button" aria-expanded="false">全山最新</button>
-    <button id="publish-btn" class="btn btn-accent" type="button">留一条</button>
+    <button id="feed-toggle" class="btn btn-ghost" type="button" aria-expanded="false">最新留言</button>
     <button id="admin-btn" class="btn btn-ghost" type="button" hidden>管理</button>
   </div>
 </header>
 
 <main class="layout">
   <section id="map-region" class="map-region" aria-label="白云山地图">
-    <div id="map-container" class="map-container"></div>
-    <div id="pick-hint" class="pick-hint" hidden>
-      <span>点地图，选一个位置落钉</span>
-      <button id="pick-cancel" class="btn btn-ghost" type="button">取消</button>
-    </div>
-    <div class="map-controls">
-      <button id="zoom-in" class="btn btn-icon" type="button" aria-label="放大">＋</button>
-      <button id="zoom-out" class="btn btn-icon" type="button" aria-label="缩小">－</button>
-      <button id="zoom-fit" class="btn btn-icon" type="button" aria-label="回到全山">⌂</button>
-      <button id="birdseye" class="btn btn-icon" type="button" aria-label="鸟瞰地形" aria-pressed="false" title="地形：NASA SRTM 30m">鸟瞰</button>
-    </div>
-    <div id="map-error" class="map-error" hidden>
-      <p id="map-error-text">底图加载失败</p>
-      <button id="map-retry" class="btn btn-accent" type="button">重试</button>
+    <div class="map-panel">
+      <div id="map-container" class="map-container"></div>
+      <div id="pick-hint" class="pick-hint" hidden>
+        <span>点地图，选择一个景点坐标</span>
+        <button id="pick-cancel" class="btn btn-ghost" type="button">取消</button>
+      </div>
+      <div class="map-controls">
+        <button id="zoom-in" class="btn btn-icon" type="button" aria-label="放大">＋</button>
+        <button id="zoom-out" class="btn btn-icon" type="button" aria-label="缩小">－</button>
+        <button id="zoom-fit" class="btn btn-icon" type="button" aria-label="回到全山">⌂</button>
+        <button id="birdseye" class="btn btn-icon" type="button" aria-label="鸟瞰地形" aria-pressed="false" title="地形：NASA SRTM 30m">鸟瞰</button>
+      </div>
+      <div id="map-error" class="map-error" hidden>
+        <p id="map-error-text">底图加载失败</p>
+        <button id="map-retry" class="btn btn-accent" type="button">重试</button>
+      </div>
     </div>
   </section>
 
-  <aside id="feed-panel" class="feed-panel" aria-label="全山最新">
+  <aside id="feed-panel" class="feed-panel" aria-label="最新留言">
     <div class="panel-head">
-      <h2>全山最新</h2>
+      <h2>最新留言</h2>
       <button id="feed-close" class="btn btn-icon" type="button" aria-label="关闭">✕</button>
     </div>
     <ol id="feed-list" class="feed-list"></ol>
-    <p id="feed-empty" class="empty" hidden>山上还很安静，来留第一条。</p>
+    <p id="feed-empty" class="empty" hidden>山上还很安静，来写第一条。</p>
   </aside>
 </main>
 
@@ -61,22 +62,14 @@
     <button id="thread-close" class="btn btn-icon" type="button" aria-label="关闭">✕</button>
   </div>
   <div id="thread-list" class="thread-list"></div>
-  <p id="thread-empty" class="empty" hidden>这个地点还没有记忆，来留第一条。</p>
-  <button id="thread-publish" class="btn btn-accent btn-block" type="button">在这里留一条</button>
+  <p id="thread-empty" class="empty" hidden>这个地点还没有记忆，来写第一条。</p>
+  <button id="thread-publish" class="btn btn-accent btn-block" type="button">在这里写留言</button>
 </section>
 
 <div id="confirm-modal" class="modal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <h2 id="confirm-title">将发布到</h2>
     <p id="confirm-target" class="confirm-target"></p>
-    <div id="confirm-reuse" class="confirm-reuse" hidden>
-      <label><input type="radio" name="reuse" value="reuse" checked> 复用这个自由钉</label>
-      <label><input type="radio" name="reuse" value="new"> 钉一个新的</label>
-    </div>
-    <div id="confirm-name-row" class="field" hidden>
-      <label for="pin-name">给这个角落起个名（可空，≤12 字）</label>
-      <input id="pin-name" type="text" maxlength="12" placeholder="例如：山径橘猫">
-    </div>
     <p id="confirm-coords" class="muted small"></p>
     <div class="modal-actions">
       <button id="confirm-cancel" class="btn btn-ghost" type="button">再想想</button>
@@ -88,7 +81,7 @@
 <div id="sheet-backdrop" class="backdrop" hidden></div>
 <section id="publish-sheet" class="sheet" aria-label="发布内容" hidden>
   <div class="panel-head">
-    <h2 id="sheet-title">留一条</h2>
+    <h2 id="sheet-title">写留言</h2>
     <button id="sheet-close" class="btn btn-icon" type="button" aria-label="关闭">✕</button>
   </div>
   <p id="sheet-target" class="muted"></p>
@@ -106,7 +99,7 @@
     </div>
   </div>
   <p id="sheet-error" class="error" role="alert" hidden></p>
-  <button id="sheet-submit" class="btn btn-accent btn-block" type="button" disabled>留在山上</button>
+  <button id="sheet-submit" class="btn btn-accent btn-block" type="button" disabled>发布留言</button>
 </section>
 
 <div id="admin-backdrop" class="backdrop" hidden></div>
@@ -120,7 +113,7 @@
     <p class="muted small">为 pending 景点补真实坐标：点「去点选」后在地图上落钉，再点「保存」写回（author-pick）。</p>
     <ul id="poi-pick-list" class="poi-pick-list"></ul>
     <p id="poi-pick-empty" class="empty" hidden>没有待补坐标的景点。</p>
-    <button id="admin-reset" class="btn btn-ghost btn-block" type="button">一键重置（清游客卡与新自由钉）</button>
+    <button id="admin-reset" class="btn btn-ghost btn-block" type="button">一键重置（清游客卡与临时地点）</button>
   </div>
 </section>
 

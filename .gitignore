@@ -1,0 +1,5 @@
+evidence/
+web/js/config.local.js
+*.hgt.gz
+.DS_Store
+node_modules/

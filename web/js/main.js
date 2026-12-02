@@ -1,7 +1,8 @@
 import { api, friendlyError } from './api.js';
 import { config } from './config.js';
 import { createMapAdapter } from './map/adapter.js';
-import { resolveTarget, distanceMeters } from './geo.js';
+import { resolveTarget, distanceMeters, nearestPlace, LANDMARK_SNAP_METERS } from './geo.js';
+import { wgs84ToGcj02 } from './datum.js';
 import { latestByAnchor } from './feed-preview.js';
 import { reencodeImage, blobToBase64 } from './image-pipeline.js';
 
@@ -20,6 +21,7 @@ const state = {
   stubAnchorIds: new Set(),
   coordPick: null,
   coordPicks: new Map(),
+  landmarks: [],
 };
 
 function toast(message) {
@@ -59,6 +61,19 @@ async function loadStubAnchorIds() {
   } catch { /* 非 dev 服务器 */ }
 }
 
+// 景点吸附用的官方/沿途点位（WGS → GCJ，与锚点同一坐标系）。
+async function loadLandmarks() {
+  try {
+    const response = await fetch('/data/landmarks.json');
+    if (!response.ok) return;
+    const data = await response.json();
+    state.landmarks = (data.landmarks ?? []).map(item => {
+      const gcj = wgs84ToGcj02(item.lng, item.lat);
+      return { name: item.name, lng: gcj.lng, lat: gcj.lat };
+    });
+  } catch { /* 景点清单缺失时只允许点已有景点标签 */ }
+}
+
 async function refreshFeed() {
   state.feed = await api.latest(30);
   map.setPreviews(latestByAnchor(state.feed));
@@ -86,7 +101,7 @@ async function refreshFeed() {
       item.appendChild(img);
     }
     item.addEventListener('click', () => {
-      $('feed-panel').classList.remove('open');
+      setFeedOpen(false);
       map.focusAnchor(card.anchorId);
       openThread(card.anchorId);
     });
@@ -249,39 +264,35 @@ function stopPick() {
 }
 
 function showConfirm(pick) {
-  const target = resolveTarget({ lng: pick.lng, lat: pick.lat, zoom: map.getZoom(), anchors: state.anchors });
+  let target = resolveTarget({ lng: pick.lng, lat: pick.lat, zoom: map.getZoom(), anchors: state.anchors });
   if (target.type === 'out_of_bounds') { toast('只能在白云山范围内落钉'); return; }
-  state.pendingPick = { ...pick, zoom: map.getZoom(), target };
-  const reuseRow = $('confirm-reuse');
-  const nameRow = $('confirm-name-row');
-  reuseRow.hidden = target.type !== 'free_nearby';
-  if (target.type === 'poi') {
-    const anchor = anchorById(target.anchorId);
-    $('confirm-target').textContent = `${anchor?.name ?? '景点'}（命名景点${anchor?.coordNote ? ` · ${anchor.coordNote}` : ''}）`;
-    nameRow.hidden = true;
-  } else if (target.type === 'free_nearby') {
-    const anchor = anchorById(target.anchorId);
-    $('confirm-target').textContent = `附近已有自由钉「${anchor?.name ?? ''}」（约 ${Math.round(target.distance)} 米）`;
-    nameRow.hidden = true;
-    reuseRow.querySelector('input[value="reuse"]').checked = true;
-  } else {
-    $('confirm-target').textContent = '新自由钉';
-    nameRow.hidden = false;
+  // 已有自由钉：直接开它的线程，不再让人起新名字。
+  if (target.type === 'free_nearby') { openThread(target.anchorId); return; }
+  // 空白处不再新建「新自由钉」：吸附到最近景点，吸附不到就请用户点景点名。
+  if (target.type === 'free_new') {
+    const near = nearestPlace(state.landmarks, pick.lng, pick.lat, LANDMARK_SNAP_METERS);
+    if (!near) {
+      toast('这里不是已收录的景点，请点地图上的景点名');
+      startPick();
+      return;
+    }
+    target = { type: 'landmark', name: near.name, lng: near.lng, lat: near.lat, distance: near.distance };
   }
-  $('pin-name').value = '';
-  $('confirm-coords').textContent = `${pick.lng.toFixed(5)}, ${pick.lat.toFixed(5)} · 缩放 ${Math.round(map.getZoom())}`;
+  const lng = target.type === 'landmark' ? target.lng : pick.lng;
+  const lat = target.type === 'landmark' ? target.lat : pick.lat;
+  state.pendingPick = { lng, lat, zoom: map.getZoom(), target };
+  $('confirm-target').textContent = target.type === 'poi'
+    ? `${anchorById(target.anchorId)?.name ?? '景点'}（景点）`
+    : `${target.name}（景点）`;
+  $('confirm-coords').textContent = `${lng.toFixed(5)}, ${lat.toFixed(5)} · 缩放 ${Math.round(map.getZoom())}`;
   $('confirm-modal').hidden = false;
 }
 
 function confirmTarget() {
   const { lng, lat, zoom, target } = state.pendingPick;
   if (target.type === 'poi') return { anchorId: target.anchorId, label: anchorById(target.anchorId)?.name };
-  if (target.type === 'free_nearby') {
-    const reuse = $('confirm-reuse').querySelector('input:checked').value === 'reuse';
-    if (reuse) return { anchorId: target.anchorId, label: anchorById(target.anchorId)?.name };
-  }
-  const name = $('pin-name').value.trim();
-  return { lng, lat, zoom, ...(name ? { name } : {}), label: name || '新自由钉' };
+  if (target.type === 'landmark') return { lng, lat, zoom, name: target.name, label: target.name };
+  return null;
 }
 
 function openSheet(target) {
@@ -324,7 +335,7 @@ async function submitCard() {
     closeSheet();
     stopPick();
     await Promise.all([refreshAnchors(), refreshFeed()]);
-    toast('已留在山上');
+    toast('留言已发布');
     map.focusAnchor(result.anchor.id);
     openThread(result.anchor.id);
   } catch (error) {
@@ -338,10 +349,11 @@ async function submitCard() {
 
 const MAP_ERROR_TEXT = {
   amap_key_required: '底图未配置 Key',
-  map_load_timeout: '底图加载超时',
-  map_load_failed: '底图加载失败',
+  map_style_failed: '底图样式加载失败',
+  map_load_timeout: '底图加载超时（检查网络或系统代理）',
+  map_load_failed: '底图加载失败（检查网络或系统代理）',
   tile_load_failed: '底图瓦片加载失败',
-  map_render_timeout: '底图渲染超时',
+  map_render_timeout: '底图渲染超时（检查网络或系统代理）',
 };
 
 function showMapError(code) {
@@ -365,7 +377,7 @@ async function boot() {
   }
   try {
     await loadStubAnchorIds();
-    await map.init($('map-container'));
+    await Promise.all([loadLandmarks(), map.init($('map-container'))]);
   } catch (error) {
     showMapError(error?.message);
     return;
@@ -385,6 +397,19 @@ async function boot() {
     }
   });
   map.onAnchorClick(id => { if (!state.picking) openThread(id); });
+  // 点沿途景点/底图地名：同名景点直接开线程；没有线程的地点直接进「写留言」，
+  // 名字就是景点名，不再弹「新自由钉 / 起个名字」那一步。
+  map.onPlace?.(({ name, lng, lat }) => {
+    if (state.picking) return;
+    const anchor = state.anchors.find(a => a.name === name && distanceMeters(lng, lat, a.lng, a.lat) < 600);
+    if (anchor) {
+      // 官方景点：已有内容就开线程；还没有就直奔发布面板，发帖挂在景点点位上（不再新建自由钉）。
+      if (anchor.cardCount > 0) openThread(anchor.id);
+      else openSheet({ anchorId: anchor.id, label: anchor.name });
+      return;
+    }
+    openSheet({ lng, lat, zoom: map.getZoom(), name, label: name });
+  });
   try {
     await Promise.all([refreshAnchors(), refreshFeed()]);
   } catch (error) {
@@ -422,7 +447,7 @@ async function enterAdmin() {
 }
 
 async function resetAll() {
-  if (!confirm('一键重置？将清除游客卡与新自由钉，保留景点与示例种子。')) return;
+  if (!confirm('一键重置？将清除游客卡与临时地点，保留景点与示例种子。')) return;
   try {
     const result = await api.adminReset(state.adminToken);
     toast(`已重置：${result.deletedCards} 条卡、${result.deletedFreeAnchors} 个自由钉`);
@@ -439,7 +464,6 @@ async function syncAdmin() {
   catch { dropAdmin(); }
 }
 
-$('publish-btn').addEventListener('click', startPick);
 $('pick-cancel').addEventListener('click', () => { state.coordPick = null; stopPick(); });
 $('zoom-in').addEventListener('click', () => map.zoomBy(1));
 $('zoom-out').addEventListener('click', () => map.zoomBy(-1));
@@ -467,12 +491,10 @@ $('thread-publish').addEventListener('click', () => {
 });
 $('confirm-cancel').addEventListener('click', () => { $('confirm-modal').hidden = true; });
 $('confirm-ok').addEventListener('click', () => {
+  const target = confirmTarget();
+  if (!target) return;
   $('confirm-modal').hidden = true;
-  openSheet(confirmTarget());
-});
-$('confirm-reuse').addEventListener('change', () => {
-  const reuse = $('confirm-reuse').querySelector('input:checked').value === 'reuse';
-  $('confirm-name-row').hidden = reuse;
+  openSheet(target);
 });
 $('sheet-close').addEventListener('click', closeSheet);
 $('sheet-backdrop').addEventListener('click', closeSheet);
@@ -503,12 +525,32 @@ $('image-remove').addEventListener('click', () => {
   updateSubmitState();
 });
 $('sheet-submit').addEventListener('click', submitCard);
-$('feed-toggle').addEventListener('click', () => {
-  const open = $('feed-panel').classList.toggle('open');
+const feedDesktop = window.matchMedia('(min-width: 1280px)');
+// 窄屏的「最新留言」是抽屉，会盖住顶栏；被盖住的按钮要移出 Tab 顺序，
+// 否则会出现「看不见却能被聚焦/回车触发」的隐藏按钮。
+function syncFeedInert() {
+  const open = $('feed-panel').classList.contains('open') && !feedDesktop.matches;
+  const topbar = document.querySelector('.topbar');
+  const controls = document.querySelector('.map-controls');
+  if (topbar) topbar.inert = open;
+  if (controls) controls.inert = open;
+}
+function setFeedOpen(open, { refresh = true } = {}) {
+  $('feed-panel').classList.toggle('open', open);
   $('feed-toggle').setAttribute('aria-expanded', String(open));
-  if (open) refreshFeed().catch(() => {});
+  // 面板开着时不需要再显示「最新留言」入口；关掉后它要能重新打开面板。
+  $('feed-toggle').hidden = open;
+  syncFeedInert();
+  if (open && refresh) refreshFeed().catch(() => {});
+}
+$('feed-toggle').addEventListener('click', () => setFeedOpen(true));
+$('feed-close').addEventListener('click', () => setFeedOpen(false));
+feedDesktop.addEventListener('change', () => {
+  if (feedDesktop.matches && !$('feed-panel').classList.contains('open')) setFeedOpen(true, { refresh: false });
+  syncFeedInert();
 });
-$('feed-close').addEventListener('click', () => $('feed-panel').classList.remove('open'));
+// 桌面默认显示留言列；手机默认收起，点「最新留言」再打开。
+setFeedOpen(feedDesktop.matches, { refresh: false });
 $('admin-btn').addEventListener('click', () => {
   if (!state.adminToken) enterAdmin();
   else if ($('admin-panel').hidden) openAdminPanel();
@@ -526,4 +568,5 @@ document.addEventListener('keydown', event => {
   else if (state.picking) { state.coordPick = null; stopPick(); }
 });
 
+if (['127.0.0.1', 'localhost'].includes(location.hostname)) window.__pickTest = startPick;
 boot();
