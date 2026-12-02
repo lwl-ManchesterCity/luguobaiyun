@@ -243,13 +243,7 @@ async function addRoutes(map) {
 
     const labelFeatures = [];
     for (const route of routes) {
-      if (route.labelPoint) {
-        labelFeatures.push({
-          type: 'Feature',
-          properties: { label: route.label, kind: 'route' },
-          geometry: { type: 'Point', coordinates: route.labelPoint },
-        });
-      }
+      // 线路本身只用颜色区分，不再放「南门 → 摩星岭 · 3.2km」这类文字标签。
       const start = route.geometry?.coordinates?.[0];
       if (start) {
         labelFeatures.push({
