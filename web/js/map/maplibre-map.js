@@ -332,6 +332,14 @@ export function createMaplibreMap(config = {}) {
     el.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
     el.dataset.anchorId = anchor.id;
     el.title = anchor.name;
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `${anchor.name}${anchor.cardCount ? `，${anchor.cardCount} 条留言` : '，暂无留言'}`);
+    el.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (!picking) anchorCb?.(anchor.id);
+    });
     const dot = document.createElement('span');
     dot.className = 'dot';
     const glow = document.createElement('span');
@@ -417,6 +425,13 @@ export function createMaplibreMap(config = {}) {
     }
   }
 
+  let posQueued = false;
+  function queuePosition() {
+    if (posQueued) return;
+    posQueued = true;
+    requestAnimationFrame(() => { posQueued = false; positionAll(); });
+  }
+
   function queueLayout() {
     if (layoutQueued) return;
     layoutQueued = true;
@@ -425,13 +440,27 @@ export function createMaplibreMap(config = {}) {
 
   function renderMarkers() {
     if (!layer) return;
-    layer.innerHTML = '';
-    markers.clear();
+    const wanted = new Set();
     for (const anchor of anchors) {
       if (anchor.kind === 'spot') continue;
-      const el = buildMarker(anchor);
-      markers.set(anchor.id, el);
-      layer.appendChild(el);
+      wanted.add(anchor.id);
+      let el = markers.get(anchor.id);
+      if (!el) {
+        el = buildMarker(anchor);
+        markers.set(anchor.id, el);
+        layer.appendChild(el);
+      } else {
+        el.className = `marker ${anchor.kind === 'free' ? 'free' : 'poi'} ${heatTier(anchor.cardCount)}`;
+        el.title = anchor.name;
+        el.setAttribute('aria-label', `${anchor.name}${anchor.cardCount ? `，${anchor.cardCount} 条留言` : '，暂无留言'}`);
+        const label = el.querySelector('.label');
+        if (label) label.textContent = anchor.coordNote ? `${anchor.name} · ${anchor.coordNote}` : anchor.name;
+      }
+    }
+    for (const [id, el] of markers) {
+      if (wanted.has(id)) continue;
+      el.remove();
+      markers.delete(id);
     }
     layoutOverlays();
   }
@@ -544,10 +573,10 @@ export function createMaplibreMap(config = {}) {
     atmos.className = 'map-atmos';
     container.appendChild(atmos);
     map.on('click', onMapClick);
-    map.on('move', queueLayout);
-    map.on('zoom', queueLayout);
-    map.on('rotate', queueLayout);
-    map.on('pitch', queueLayout);
+    map.on('move', queuePosition);
+    map.on('zoom', queuePosition);
+    map.on('rotate', queuePosition);
+    map.on('pitch', queuePosition);
     map.on('moveend', layoutOverlays);
     map.on('zoomend', layoutOverlays);
     map.on('idle', layoutOverlays);
